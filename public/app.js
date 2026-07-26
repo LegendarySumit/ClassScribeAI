@@ -5,6 +5,9 @@ const els = {
   appShell: document.getElementById("appShell"),
   sidebar: document.getElementById("sidebar"),
   sidebarToggle: document.getElementById("sidebarToggle"),
+  mobileTopbar: document.getElementById("mobileTopbar"),
+  mobileMenuToggle: document.getElementById("mobileMenuToggle"),
+  mobileSidebarBackdrop: document.getElementById("mobileSidebarBackdrop"),
   startBtn: document.getElementById("startBtn"),
   stopBtn: document.getElementById("stopBtn"),
   processBtn: document.getElementById("processBtn"),
@@ -20,6 +23,8 @@ const els = {
   passwordInput: document.getElementById("passwordInput"),
   statusText: document.getElementById("statusText"),
   authText: document.getElementById("authText"),
+  accountName: document.getElementById("accountName"),
+  logoutBtn: document.getElementById("logoutBtn"),
   liveSpeechText: document.getElementById("liveSpeechText"),
   langText: document.getElementById("langText"),
   rawText: document.getElementById("rawText"),
@@ -35,12 +40,14 @@ const els = {
   importInput: document.getElementById("importInput"),
 
   threadSearch: document.getElementById("threadSearch"),
+  threadTitleInput: document.getElementById("threadTitleInput"),
   newThreadBtn: document.getElementById("newThreadBtn"),
   threadList: document.getElementById("threadList"),
   chatHead: document.getElementById("chatHead"),
   messageList: document.getElementById("messageList"),
   msgInput: document.getElementById("msgInput"),
   msgType: document.getElementById("msgType"),
+  msgFile: document.getElementById("msgFile"),
   sendBtn: document.getElementById("sendBtn"),
 
   noteTitle: document.getElementById("noteTitle"),
@@ -61,6 +68,7 @@ const els = {
   imageModalTitle: document.getElementById("imageModalTitle"),
   imageModalInfo: document.getElementById("imageModalInfo"),
   imageModalClose: document.getElementById("imageModalClose"),
+  imageModalDelete: document.getElementById("imageModalDelete"),
 
   noteModal: document.getElementById("noteModal"),
   noteModalTitle: document.getElementById("noteModalTitle"),
@@ -72,9 +80,6 @@ const els = {
   sessionModalTitle: document.getElementById("sessionModalTitle"),
   sessionModalMeta: document.getElementById("sessionModalMeta"),
   sessionModalNotes: document.getElementById("sessionModalNotes"),
-  sessionModalRawTranscript: document.getElementById("sessionModalRawTranscript"),
-  sessionModalFocusedTranscript: document.getElementById("sessionModalFocusedTranscript"),
-  sessionModalLanguage: document.getElementById("sessionModalLanguage"),
   sessionModalClose: document.getElementById("sessionModalClose"),
 
   snippetTitle: document.getElementById("snippetTitle"),
@@ -109,9 +114,11 @@ let translateQueueTimer = null;
 let inboxSyncTimer = null;
 let pendingPastedImageDataUrl = "";
 let pendingPastedImageName = "";
+let activeVaultImageId = null;
 
 let token = localStorage.getItem("classscribe_token") || "";
 let username = localStorage.getItem("classscribe_username") || "";
+const MOBILE_SIDEBAR_BREAKPOINT = 700;
 
 function setStatus(value) {
   els.statusText.textContent = `Status: ${value}`;
@@ -119,6 +126,11 @@ function setStatus(value) {
 
 function setAuthText(value) {
   els.authText.textContent = value;
+}
+
+function renderAccountName() {
+  if (!els.accountName) return;
+  els.accountName.textContent = username || "Guest";
 }
 
 function uid(prefix = "id") {
@@ -136,6 +148,31 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function formatThreadPreview(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+
+  try {
+    const leading = text.match(/^[\s\p{Extended_Pictographic}\u2190-\u21FF]+/u)?.[0] || "";
+    const icons = [...leading.matchAll(/[\p{Extended_Pictographic}\u2190-\u21FF]/gu)]
+      .map((m) => m[0])
+      .slice(0, 6);
+    const rest = text.slice(leading.length).trim();
+
+    if (icons.length >= 2) {
+      const iconHtml = icons
+        .map((icon) => `<span class="thread-preview-icon">${escapeHtml(icon)}</span>`)
+        .join("");
+      const textHtml = rest ? `<span class="thread-preview-text">${escapeHtml(rest)}</span>` : "";
+      return `<span class="thread-preview-icons" aria-hidden="true">${iconHtml}</span>${textHtml}`;
+    }
+  } catch {
+    return escapeHtml(text);
+  }
+
+  return escapeHtml(text);
 }
 
 function renderNoteMarkdown(value) {
@@ -175,14 +212,14 @@ function resetTranscriptViews() {
 }
 
 function renderLiveSpeechBox() {
-  if (!els.liveSpeechText) return; // Exit if element doesn't exist yet
+  if (!els.liveSpeechText) return;
 
-  const finalPart = recognizedFinalBuffer.trim();
+  const finalPart = recognizedFinalBuffer.replace(/\s*\n+\s*/g, " ").trim();
   const interimPart = currentInterimBuffer.trim();
   let text = finalPart;
 
   if (interimPart) {
-    text = text ? `${text}\n${interimPart}` : interimPart;
+    text = text ? `${text} ${interimPart}` : interimPart;
   }
 
   els.liveSpeechText.textContent = text || "Listening...";
@@ -204,7 +241,7 @@ function queueLiveTranslation(text) {
     if (payload) {
       translateLiveText(payload);
     }
-  }, 650);
+  }, 220);
 }
 
 function persistInboxCache() {
@@ -224,7 +261,6 @@ function loadInboxCache() {
     inboxState.vaultItems = Array.isArray(parsed.vaultItems) ? parsed.vaultItems : [];
     inboxState.snippets = Array.isArray(parsed.snippets) ? parsed.snippets : [];
   } catch {
-    // ignore corrupted local state
   }
 }
 
@@ -235,6 +271,10 @@ function applyInboxState(next) {
   inboxState.notes = Array.isArray(next?.notes) ? next.notes : [];
   inboxState.vaultItems = Array.isArray(next?.vaultItems) ? next.vaultItems : [];
   inboxState.snippets = Array.isArray(next?.snippets) ? next.snippets : [];
+
+  if (!inboxState.threads.length) {
+    createStarterThreadIfNeeded();
+  }
 
   if (!inboxState.activeThreadId && inboxState.threads.length) {
     inboxState.activeThreadId = inboxState.threads[0].id;
@@ -291,7 +331,16 @@ function setSession(tokenValue, usernameValue) {
   localStorage.setItem("classscribe_token", tokenValue);
   localStorage.setItem("classscribe_username", usernameValue);
   setAuthText(`Logged in as ${usernameValue}`);
+  renderAccountName();
   showApp();
+}
+
+function clearSession() {
+  token = "";
+  username = "";
+  localStorage.removeItem("classscribe_token");
+  localStorage.removeItem("classscribe_username");
+  renderAccountName();
 }
 
 function showApp() {
@@ -299,9 +348,54 @@ function showApp() {
   els.appShell.style.display = "block";
 }
 
+function syncResponsiveSidebarState() {
+  if (!els.sidebar || !els.appShell) return;
+
+  const isMobile = window.innerWidth <= MOBILE_SIDEBAR_BREAKPOINT;
+  const storedCollapsed = localStorage.getItem("sidebar_collapsed") === "true";
+  const shouldCollapse = !isMobile && storedCollapsed;
+
+  if (isMobile) {
+    els.sidebar.classList.remove("collapsed");
+    els.appShell.classList.remove("sidebar-collapsed");
+  }
+
+  els.sidebar.classList.toggle("collapsed", shouldCollapse);
+  els.appShell.classList.toggle("sidebar-collapsed", shouldCollapse);
+
+  if (!isMobile) {
+    closeMobileSidebar();
+  }
+}
+
 function showLanding() {
   els.landingPage.style.display = "flex";
   els.appShell.style.display = "none";
+}
+
+function isMobileLayout() {
+  return window.innerWidth <= MOBILE_SIDEBAR_BREAKPOINT;
+}
+
+function closeMobileSidebar() {
+  if (!els.sidebar) return;
+  els.sidebar.classList.remove("mobile-open");
+  if (els.mobileSidebarBackdrop) els.mobileSidebarBackdrop.classList.remove("open");
+  if (els.mobileMenuToggle) els.mobileMenuToggle.setAttribute("aria-expanded", "false");
+  document.body.classList.remove("mobile-sidebar-open");
+}
+
+function toggleMobileSidebar() {
+  if (!els.sidebar) return;
+  const willOpen = !els.sidebar.classList.contains("mobile-open");
+  if (willOpen) {
+    els.sidebar.classList.remove("collapsed");
+    els.appShell.classList.remove("sidebar-collapsed");
+  }
+  els.sidebar.classList.toggle("mobile-open", willOpen);
+  if (els.mobileSidebarBackdrop) els.mobileSidebarBackdrop.classList.toggle("open", willOpen);
+  if (els.mobileMenuToggle) els.mobileMenuToggle.setAttribute("aria-expanded", String(willOpen));
+  document.body.classList.toggle("mobile-sidebar-open", willOpen);
 }
 
 function switchWorkspaceView(view) {
@@ -331,10 +425,25 @@ function renderThreads() {
   els.threadList.innerHTML = filtered
     .map((thread) => {
       const last = thread.messages?.at(-1);
+      const messageCount = Array.isArray(thread.messages) ? thread.messages.length : 0;
+      const previewHtml = `(${messageCount} messages)`;
       return `
         <li class="thread-item ${thread.id === inboxState.activeThreadId ? "active" : ""}" data-thread-id="${thread.id}">
-          <strong>${escapeHtml(thread.title)}</strong>
-          <div class="meta">${last ? escapeHtml(last.text.slice(0, 72)) : "No messages"}</div>
+          <div class="thread-item-head">
+            <strong>${escapeHtml(thread.title)}</strong>
+            <div class="thread-actions">
+              <button class="thread-action-btn" type="button" data-rename-thread="${thread.id}" title="Rename thread">
+                <i class="fas fa-pen"></i>
+              </button>
+              <button class="thread-action-btn" type="button" data-pin-thread="${thread.id}" title="Move thread to top">
+                <i class="fas fa-arrow-up"></i>
+              </button>
+              <button class="thread-action-btn danger" type="button" data-delete-thread="${thread.id}" title="Delete thread">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </div>
+          <div class="meta thread-meta-rich">${previewHtml}</div>
         </li>
       `;
     })
@@ -349,29 +458,87 @@ function renderMessages() {
     return;
   }
 
-  els.chatHead.textContent = `${thread.title} (${thread.messages.length} messages)`;
+  const avatarLabel = escapeHtml((username || "U").trim().charAt(0).toUpperCase() || "U");
+  const messageCount = Array.isArray(thread.messages) ? thread.messages.length : 0;
+  els.chatHead.textContent = `${thread.title} (${messageCount} messages)`;
+
+  if (!messageCount) {
+    els.messageList.innerHTML = `
+      <div class="msg-row system-row">
+        <div class="msg msg info">
+          Welcome. Save ideas, reminders, code, and media here.
+          <div class="meta">INFO • ${fmt(new Date().toISOString())}</div>
+        </div>
+      </div>
+    `;
+    els.messageList.scrollTop = els.messageList.scrollHeight;
+    return;
+  }
+
   els.messageList.innerHTML = thread.messages
     .map((m) => {
-      const cls = m.type === "code" ? "msg code" : m.type === "info" ? "msg info" : "msg self";
       if (m.type === "code") {
         return `
-          <div class="${cls}">
-            <div class="code-shell">
-              <div class="code-head">
-                <span>CODE BLOCK</span>
-                <button class="code-copy" data-copy-msg="${m.id}">Copy</button>
+          <div class="msg-row system-row">
+            <div class="msg msg code">
+              <div class="code-shell">
+                <div class="code-head">
+                  <span>CODE BLOCK</span>
+                  <button class="code-copy" data-copy-msg="${m.id}">Copy</button>
+                </div>
+                <pre class="code-body">${escapeHtml(m.text)}</pre>
               </div>
-              <pre class="code-body">${escapeHtml(m.text)}</pre>
+              <div class="meta">${m.type.toUpperCase()} • ${fmt(m.createdAt)}</div>
             </div>
-            <div class="meta">${m.type.toUpperCase()} • ${fmt(m.createdAt)}</div>
+          </div>
+        `;
+      }
+
+      if (m.type === "file" || m.type === "image") {
+        const isImage = m.type === "image" || m.file?.type?.startsWith("image/");
+        const fileName = m.file?.name || (isImage ? "Image" : "Attached file");
+        const fileSize = m.file?.size ? `${(m.file.size / 1024).toFixed(1)} KB` : "";
+        const preview = isImage && m.file?.dataUrl
+          ? `<img class="msg-file-preview" src="${m.file.dataUrl}" alt="${escapeHtml(fileName)}" />`
+          : "";
+        return `
+          <div class="msg-row outgoing-row">
+            <div class="msg-avatar">${avatarLabel}</div>
+            <div class="msg msg file ${isImage ? "image-msg" : ""}">
+              ${m.text ? `<p>${escapeHtml(m.text)}</p>` : ""}
+              ${preview}
+              <div class="msg-file-title">📎 ${escapeHtml(fileName)}</div>
+              <div class="msg-file-actions">
+                ${isImage ? `<button class="btn btn-ghost" data-view-msg="${m.id}">View</button>` : ""}
+                <a class="btn btn-ghost" href="${m.file?.dataUrl || "#"}" download="${escapeHtml(fileName)}">Download</a>
+              </div>
+              <div class="meta">${isImage ? "IMAGE" : "FILE"}${fileSize ? ` • ${fileSize}` : ""} • ${fmt(m.createdAt)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (m.type === "info") {
+        return `
+          <div class="msg-row system-row">
+            <div class="msg msg info">
+              ${escapeHtml(m.text)}
+              <div class="meta">${m.type.toUpperCase()} • ${fmt(m.createdAt)}</div>
+            </div>
           </div>
         `;
       }
 
       return `
-        <div class="${cls}">
-          ${escapeHtml(m.text)}
-          <div class="meta">${m.type.toUpperCase()} • ${fmt(m.createdAt)}</div>
+        <div class="msg-row outgoing-row">
+          <div class="msg-avatar">${avatarLabel}</div>
+          <div class="msg msg self">
+            ${escapeHtml(m.text)}
+            <div class="msg-meta-row">
+              <div class="meta">TEXT • ${fmt(m.createdAt)}</div>
+              <button class="btn btn-ghost msg-edit-btn" data-edit-msg="${m.id}">Edit</button>
+            </div>
+          </div>
         </div>
       `;
     })
@@ -386,7 +553,6 @@ function renderNotes() {
     (n) => n.title.toLowerCase().includes(search) || n.body.toLowerCase().includes(search)
   );
 
-  // Update note count display
   const notesCount = document.getElementById("notesCount");
   if (notesCount) {
     notesCount.textContent = `(${inboxState.notes.length})`;
@@ -427,12 +593,10 @@ function syncNotesViewerHeight() {
     return;
   }
 
-  // Use requestAnimationFrame to ensure layout is calculated
   requestAnimationFrame(() => {
     const editorHeight = els.notesEditor.offsetHeight;
     if (editorHeight > 0) {
       els.notesViewer.style.height = `${editorHeight}px`;
-      // Force a second measurement to ensure accuracy
       requestAnimationFrame(() => {
         const actualHeight = els.notesEditor.offsetHeight;
         if (actualHeight > 0) {
@@ -452,6 +616,9 @@ function openNoteModal(note) {
 }
 
 function closeNoteModal() {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
   els.noteModal.classList.remove("open");
   els.noteModal.setAttribute("aria-hidden", "true");
   els.noteModalTitle.textContent = "Note";
@@ -463,23 +630,20 @@ function openSessionModal(session) {
   if (!session) return;
   els.sessionModalTitle.textContent = session.title || "Untitled";
   els.sessionModalMeta.textContent = fmt(session.createdAt);
-  els.sessionModalNotes.textContent = session.notes || "";
-  els.sessionModalRawTranscript.textContent = session.rawTranscript || "";
-  els.sessionModalFocusedTranscript.textContent = session.focusedTranscript || "";
-  els.sessionModalLanguage.textContent = session.language || "unknown";
+  els.sessionModalNotes.innerHTML = renderNoteMarkdown(session.notes || "");
   els.sessionModal.classList.add("open");
   els.sessionModal.setAttribute("aria-hidden", "false");
 }
 
 function closeSessionModal() {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
   els.sessionModal.classList.remove("open");
   els.sessionModal.setAttribute("aria-hidden", "true");
   els.sessionModalTitle.textContent = "";
   els.sessionModalMeta.textContent = "";
-  els.sessionModalNotes.textContent = "";
-  els.sessionModalRawTranscript.textContent = "";
-  els.sessionModalFocusedTranscript.textContent = "";
-  els.sessionModalLanguage.textContent = "";
+  els.sessionModalNotes.innerHTML = "";
 }
 
 function renderVault() {
@@ -498,9 +662,9 @@ function renderVault() {
       (item) => `
         <article class="vault-card">
           <img src="${item.imageDataUrl}" alt="${escapeHtml(item.title)}" data-open-vault="${item.id}" />
-          <div class="meta">
-            <strong>${escapeHtml(item.title)}</strong><br/>
-            ${fmt(item.createdAt)}
+          <div class="meta vault-meta">
+            <strong class="vault-title">${escapeHtml(item.title)}</strong>
+            <span class="vault-date">${fmt(item.createdAt)}</span>
           </div>
           <p>${escapeHtml(item.info || "No info")}</p>
           <div class="row">
@@ -515,13 +679,13 @@ function renderVault() {
 
 function renderSnippets() {
   const emptyState = document.getElementById('snippetEmptyState');
-  
+
   if (!inboxState.snippets.length) {
     els.snippetList.innerHTML = "";
     if (emptyState) emptyState.classList.add('active');
     return;
   }
-  
+
   if (emptyState) emptyState.classList.remove('active');
 
   els.snippetList.innerHTML = inboxState.snippets
@@ -585,33 +749,79 @@ function createStarterThreadIfNeeded() {
 }
 
 function addThread() {
-  const title = prompt("Thread name", "New Thread");
-  if (!title || !title.trim()) return;
+  const title = els.threadTitleInput.value.trim() || `Thread ${inboxState.threads.length + 1}`;
 
   const thread = {
     id: uid("thread"),
-    title: title.trim(),
+    title,
     messages: []
   };
 
   inboxState.threads.unshift(thread);
   inboxState.activeThreadId = thread.id;
+  els.threadTitleInput.value = "";
   commitInboxChange("thread created");
 }
 
-function sendMessage() {
-  const thread = getActiveThread();
+async function sendMessage() {
+  let thread = getActiveThread();
   if (!thread) {
-    setStatus("create or select a thread first");
-    return;
+    createStarterThreadIfNeeded();
+    thread = getActiveThread();
+    if (!thread) {
+      setStatus("create or select a thread first");
+      return;
+    }
   }
 
   const text = els.msgInput.value.trim();
+  const type = els.msgType.value;
+
+  if (type === "image" || type === "file") {
+    const file = els.msgFile.files?.[0];
+    if (!file) {
+      setStatus(`choose a ${type} to send`);
+      return;
+    }
+
+    if (type === "image" && !file.type.startsWith("image/")) {
+      setStatus("please choose an image file");
+      return;
+    }
+
+    if (type === "file" && file.type.startsWith("image/")) {
+      setStatus("use Images mode to send images");
+      return;
+    }
+
+    const dataUrl = file.type.startsWith("image/")
+      ? await optimizeImageFileToDataUrl(file)
+      : await fileToDataUrl(file);
+
+    thread.messages.push({
+      id: uid("msg"),
+      type,
+      text,
+      file: {
+        name: file.name,
+        type: file.type || "application/octet-stream",
+        size: file.size,
+        dataUrl
+      },
+      createdAt: new Date().toISOString()
+    });
+
+    els.msgInput.value = "";
+    els.msgFile.value = "";
+    commitInboxChange(`${type} saved to thread`);
+    return;
+  }
+
   if (!text) return;
 
   thread.messages.push({
     id: uid("msg"),
-    type: els.msgType.value,
+    type: "text",
     text,
     createdAt: new Date().toISOString()
   });
@@ -637,11 +847,10 @@ function saveNote() {
 
   els.noteTitle.value = "";
   els.noteBody.value = "";
-  
-  // Reset character counter
+
   const titleCount = document.getElementById("titleCount");
   if (titleCount) titleCount.textContent = "0";
-  
+
   commitInboxChange("note saved");
 }
 
@@ -651,6 +860,44 @@ function fileToDataUrl(file) {
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () => reject(new Error("failed to read image"));
     reader.readAsDataURL(file);
+  });
+}
+
+async function optimizeImageFileToDataUrl(file) {
+  if (!file?.type?.startsWith("image/")) {
+    return fileToDataUrl(file);
+  }
+
+  const rawDataUrl = await fileToDataUrl(file);
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxSide = 1280;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(rawDataUrl);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const optimized = canvas.toDataURL("image/jpeg", 0.78);
+        resolve(optimized || rawDataUrl);
+      } catch {
+        resolve(rawDataUrl);
+      }
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
   });
 }
 
@@ -664,7 +911,9 @@ async function saveVaultItem() {
     return;
   }
 
-  const imageDataUrl = file ? await fileToDataUrl(file) : pendingPastedImageDataUrl;
+  const imageDataUrl = file
+    ? await optimizeImageFileToDataUrl(file)
+    : pendingPastedImageDataUrl;
   inboxState.vaultItems.unshift({
     id: uid("vault"),
     title: title || pendingPastedImageName || `Photo ${new Date().toLocaleString()}`,
@@ -730,16 +979,27 @@ async function importBackup(file) {
   }
 }
 
-function openImageModal(src, altText = "Full preview", info = "") {
+function openImageModal(src, altText = "Full preview", info = "", options = {}) {
+  activeVaultImageId = options.vaultId ? String(options.vaultId) : null;
   els.imageModalImg.src = src;
   els.imageModalImg.alt = altText;
   els.imageModalTitle.textContent = altText;
   els.imageModalInfo.textContent = info || "No additional context";
+
+  if (els.imageModalDelete) {
+    els.imageModalDelete.style.display = activeVaultImageId ? "inline-flex" : "none";
+  }
+
   els.imageModal.classList.add("open");
   els.imageModal.setAttribute("aria-hidden", "false");
 }
 
 function closeImageModal() {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+  activeVaultImageId = null;
+  if (els.imageModalDelete) els.imageModalDelete.style.display = "none";
   els.imageModal.classList.remove("open");
   els.imageModal.setAttribute("aria-hidden", "true");
   els.imageModalImg.src = "";
@@ -755,7 +1015,7 @@ async function handleGlobalPaste(e) {
     if (!item.type.startsWith("image/")) continue;
     const file = item.getAsFile();
     if (!file) continue;
-    pendingPastedImageDataUrl = await fileToDataUrl(file);
+    pendingPastedImageDataUrl = await optimizeImageFileToDataUrl(file);
     pendingPastedImageName = "Pasted screenshot";
     switchWorkspaceView("vault");
     setStatus("image pasted. click save to vault");
@@ -784,7 +1044,7 @@ async function processLiveBuffer() {
       els.rawText.scrollTop = els.rawText.scrollHeight;
     }
 
-    if (result.englishTranscript?.trim()) {
+    if (result.englishTranscript?.trim() && els.englishText) {
       els.englishText.textContent +=
         (els.englishText.textContent ? " " : "") + result.englishTranscript;
       els.englishText.scrollTop = els.englishText.scrollHeight;
@@ -930,7 +1190,6 @@ function stopSpeechRecognition() {
   try {
     speechRecognition.stop();
   } catch {
-    // no-op
   }
 }
 
@@ -953,17 +1212,29 @@ async function translateLiveText(text) {
       els.langText.textContent = data.detectedLanguage;
     }
 
-    if (data.englishTranscript?.trim()) {
+    if (data.englishTranscript?.trim() && els.englishText) {
       els.englishText.textContent += (els.englishText.textContent ? " " : "") + data.englishTranscript;
       els.englishText.scrollTop = els.englishText.scrollHeight;
     }
 
-    if (data.focusedEnglish?.trim()) {
-      els.focusText.textContent += (els.focusText.textContent ? " " : "") + data.focusedEnglish;
+    const focusChunk = (data.focusedEnglish?.trim() || data.englishTranscript?.trim() || text.trim());
+    if (focusChunk) {
+      els.focusText.textContent += (els.focusText.textContent ? " " : "") + focusChunk;
       els.focusText.scrollTop = els.focusText.scrollHeight;
     }
   } catch (error) {
     console.warn("live translate failed:", error.message);
+    const fallback = String(text || "").trim();
+    if (fallback) {
+      if (els.focusText) {
+        els.focusText.textContent += (els.focusText.textContent ? " " : "") + fallback;
+        els.focusText.scrollTop = els.focusText.scrollHeight;
+      }
+      if (els.englishText && !els.englishText.textContent.trim()) {
+        els.englishText.textContent = fallback;
+      }
+    }
+    setStatus(`live translate issue: ${error.message}`);
   } finally {
     liveTextTranslateInFlight = false;
   }
@@ -1004,17 +1275,50 @@ async function loadHistory() {
 
   data.items.forEach((item) => {
     const li = document.createElement("li");
+    li.className = "history-item";
     li.innerHTML = `
-      <strong>${escapeHtml(item.title)}</strong><br/>
-      ${fmt(item.createdAt)}
+      <div class="history-item-head">
+        <div class="history-item-meta">
+          <strong>${escapeHtml(item.title)}</strong>
+          <div class="meta">${fmt(item.createdAt)}</div>
+        </div>
+        <div class="history-icon-actions" role="group" aria-label="Session actions">
+          <button class="history-action-btn" type="button" title="Rename" aria-label="Rename" data-rename-history="${item.id}"><i class="fas fa-pen"></i></button>
+          <button class="history-action-btn" type="button" title="Move to top" aria-label="Move to top" data-pin-history="${item.id}"><i class="fas fa-arrow-up"></i></button>
+          <button class="history-action-btn danger" type="button" title="Delete" aria-label="Delete" data-delete-history="${item.id}"><i class="fas fa-trash"></i></button>
+        </div>
+      </div>
       <div class="history-actions">
-        <button class="btn btn-ghost" data-open="${item.id}">Open</button>
+        <button class="btn btn-ghost" data-open="${item.id}">View</button>
         <button class="btn btn-ghost" data-pdf="${item.id}">PDF</button>
         <button class="btn btn-ghost" data-docx="${item.id}">DOCX</button>
       </div>
     `;
     els.historyList.appendChild(li);
   });
+}
+
+async function openProtectedExport(pathname, filename) {
+  const response = await fetch(pathname, {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+
+  if (!response.ok) {
+    const maybeJson = await response.text();
+    throw new Error(maybeJson || `export failed (${response.status})`);
+  }
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function attachEvents() {
@@ -1032,20 +1336,31 @@ function attachEvents() {
       const data = await authRequest("/api/auth/login");
       setSession(data.token, data.username);
       await Promise.all([loadHistory(), loadInboxStateFromServer()]);
+      switchWorkspaceView("home");
       setStatus("workspace synced from server");
     } catch (error) {
       setAuthText(`login error: ${error.message}`);
     }
   });
 
+  if (els.logoutBtn) {
+    els.logoutBtn.addEventListener("click", () => {
+      clearSession();
+      closeMobileSidebar();
+      setAuthText("logged out successfully");
+      setStatus("ready - login to sync workspace");
+      showLanding();
+    });
+  }
+
   els.workspaceNav.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-view]");
     if (!btn) return;
     switchWorkspaceView(btn.dataset.view);
     setStatus(`switched to ${btn.dataset.view}`);
+    if (isMobileLayout()) closeMobileSidebar();
   });
 
-  // Home view navigation buttons
   document.querySelectorAll("[data-nav]").forEach((btn) => {
     btn.addEventListener("click", () => {
       switchWorkspaceView(btn.dataset.nav);
@@ -1053,20 +1368,32 @@ function attachEvents() {
     });
   });
 
-  // Sidebar toggle
   if (els.sidebarToggle && els.sidebar) {
     els.sidebarToggle.addEventListener("click", () => {
+      if (isMobileLayout()) {
+        closeMobileSidebar();
+        return;
+      }
+
       els.sidebar.classList.toggle("collapsed");
       els.appShell.classList.toggle("sidebar-collapsed");
       localStorage.setItem("sidebar_collapsed", els.sidebar.classList.contains("collapsed"));
     });
-
-    // Restore sidebar state from localStorage
-    if (localStorage.getItem("sidebar_collapsed") === "true") {
-      els.sidebar.classList.add("collapsed");
-      els.appShell.classList.add("sidebar-collapsed");
-    }
   }
+
+  if (els.mobileMenuToggle) {
+    els.mobileMenuToggle.addEventListener("click", () => {
+      toggleMobileSidebar();
+    });
+  }
+
+  if (els.mobileSidebarBackdrop) {
+    els.mobileSidebarBackdrop.addEventListener("click", () => {
+      closeMobileSidebar();
+    });
+  }
+
+  syncResponsiveSidebarState();
 
   els.saveInboxBtn.addEventListener("click", async () => {
     if (!token) {
@@ -1178,7 +1505,7 @@ function attachEvents() {
         if (els.liveModeToggle.checked && mediaRecorder.state === "recording" && !browserLiveTyping) {
           liveChunks.push(event.data);
           const now = Date.now();
-          if (now - lastLiveTranscodeTime > 3500 && liveChunks.length > 0) {
+          if (now - lastLiveTranscodeTime > 1200 && liveChunks.length > 0) {
             lastLiveTranscodeTime = now;
             processLiveBuffer();
           }
@@ -1203,7 +1530,7 @@ function attachEvents() {
         liveTranscribeInFlight = false;
       };
 
-      mediaRecorder.start(els.liveModeToggle.checked ? 4000 : undefined);
+      mediaRecorder.start(els.liveModeToggle.checked ? 1200 : undefined);
       setStatus("recording");
       if (els.startBtn) els.startBtn.disabled = true;
       if (els.stopBtn) els.stopBtn.disabled = false;
@@ -1254,7 +1581,10 @@ function attachEvents() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           transcript:
-            (els.focusText?.textContent) || (els.englishText?.textContent) || (els.rawText?.textContent) || ""
+            String(els.focusText?.textContent || "").trim() ||
+            String(els.englishText?.textContent || "").trim() ||
+            String(els.rawText?.textContent || "").trim() ||
+            ""
         })
       });
 
@@ -1268,63 +1598,128 @@ function attachEvents() {
   });
 
   els.historyList.addEventListener("click", async (event) => {
-    const target = event.target;
+    const target = event.target.closest("button");
     if (!(target instanceof HTMLButtonElement)) return;
     if (!token) return;
 
     const openId = target.dataset.open;
     const pdfId = target.dataset.pdf;
     const docxId = target.dataset.docx;
+    const renameId = target.dataset.renameHistory;
+    const pinId = target.dataset.pinHistory;
+    const deleteId = target.dataset.deleteHistory;
 
     if (openId) {
       try {
         const item = await fetchAuthed(`/api/history/${openId}`);
-        els.langText.textContent = item.detectedLanguage || "unknown";
-        els.rawText.textContent = item.rawTranscript || "";
-        els.englishText.textContent = item.englishTranscript || "";
-        els.focusText.textContent = item.focusedTranscript || "";
-        els.notesText.textContent = item.notes || "";
-        switchWorkspaceView("lecture");
-        setStatus("history item loaded");
+        openSessionModal({
+          title: item.title,
+          createdAt: item.createdAt,
+          notes: item.notes
+        });
+        setStatus("saved notes opened");
       } catch (error) {
-        setStatus(`unable to open note: ${error.message}`);
+        setStatus(`unable to open session: ${error.message}`);
       }
       return;
     }
 
     if (pdfId) {
-      window.open(`/api/export/pdf/${pdfId}`, "_blank");
+      try {
+        await openProtectedExport(`/api/export/pdf/${pdfId}`, `lecture-${pdfId}.pdf`);
+        setStatus("PDF exported");
+      } catch (error) {
+        setStatus(`pdf export failed: ${error.message}`);
+      }
       return;
     }
 
     if (docxId) {
-      window.open(`/api/export/docx/${docxId}`, "_blank");
+      try {
+        await openProtectedExport(`/api/export/docx/${docxId}`, `lecture-${docxId}.docx`);
+        setStatus("DOCX exported");
+      } catch (error) {
+        setStatus(`docx export failed: ${error.message}`);
+      }
+      return;
+    }
+
+    if (renameId) {
+      try {
+        const item = await fetchAuthed(`/api/history/${renameId}`);
+        const nextTitle = prompt("Rename session", item.title || "Lecture Notes");
+        if (!nextTitle || !nextTitle.trim()) return;
+        await fetchAuthed(`/api/history/${renameId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: nextTitle.trim() })
+        });
+        await loadHistory();
+        setStatus("session renamed");
+      } catch (error) {
+        setStatus(`rename failed: ${error.message}`);
+      }
+      return;
+    }
+
+    if (pinId) {
+      try {
+        await fetchAuthed(`/api/history/${pinId}/move-top`, { method: "POST" });
+        await loadHistory();
+        setStatus("session moved to top");
+      } catch (error) {
+        setStatus(`reorder failed: ${error.message}`);
+      }
+      return;
+    }
+
+    if (deleteId) {
+      if (!confirm("Delete this saved session?")) return;
+      try {
+        await fetchAuthed(`/api/history/${deleteId}`, { method: "DELETE" });
+        await loadHistory();
+        setStatus("session deleted");
+      } catch (error) {
+        setStatus(`delete failed: ${error.message}`);
+      }
     }
   });
 
-  els.saveBtn.addEventListener("click", async () => {
+  async function saveLectureHistoryEntry(defaultTitle = "Lecture Notes") {
     if (!token) {
       setStatus("login to save lecture history");
       return;
     }
 
-    try {
-      const title = prompt("Lecture title", "Class lecture") || "Class lecture";
-      await fetchAuthed("/api/history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          detectedLanguage: els.langText.textContent || "unknown",
-          rawTranscript: els.rawText.textContent || "",
-          englishTranscript: els.englishText.textContent || "",
-          focusedTranscript: els.focusText.textContent || "",
-          notes: els.notesText.textContent || ""
-        })
-      });
+    const notes = String(els.notesText?.textContent || "").trim();
+    if (!notes || /^click\s+"?generate"?/i.test(notes) || /^no notes generated\.?$/i.test(notes)) {
+      setStatus("Generate notes first before saving");
+      return;
+    }
 
-      setStatus("saved to history");
-      await loadHistory();
+    const title = prompt("Session Title", defaultTitle) || defaultTitle;
+    if (!title.trim()) return;
+
+    await fetchAuthed("/api/history", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: title.trim(),
+        detectedLanguage: els.langText?.textContent || "unknown",
+        rawTranscript: els.rawText?.textContent || "",
+        englishTranscript: els.englishText?.textContent || "",
+        focusedTranscript: els.focusText?.textContent || "",
+        notes
+      })
+    });
+
+    await loadHistory();
+    setStatus("notes saved to sessions");
+  }
+
+  els.saveBtn.addEventListener("click", async () => {
+    try {
+      await saveLectureHistoryEntry("Class lecture");
     } catch (error) {
       setStatus(`save error: ${error.message}`);
     }
@@ -1340,9 +1735,13 @@ function attachEvents() {
   });
 
   els.generateNotesBtn.addEventListener("click", async () => {
-    const rawTranscript = els.rawText.textContent;
-    if (!rawTranscript || rawTranscript === "No transcript yet.") {
-      setStatus("no transcript available to generate notes");
+    const focusTranscript = String(els.focusText?.textContent || "").trim();
+    const rawTranscript = String(els.rawText?.textContent || "").trim();
+    const englishTranscript = String(els.englishText?.textContent || "").trim();
+    const sourceTranscript = focusTranscript || englishTranscript || rawTranscript;
+
+    if (!sourceTranscript || sourceTranscript === "No transcript yet.") {
+      setStatus("No transcript available. Process audio first.");
       return;
     }
 
@@ -1354,116 +1753,102 @@ function attachEvents() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          transcript: rawTranscript,
-          focusedTranscript: els.focusText.textContent || ""
+          transcript: sourceTranscript,
+          focusedTranscript: focusTranscript
         })
       });
 
-      els.notesText.textContent = response.notes || "Unable to generate notes.";
+      const notes = String(response.notes || "").trim();
+      if (!notes) {
+        throw new Error("Empty notes response");
+      }
+
+      els.notesText.textContent = notes;
       setStatus("notes generated");
     } catch (error) {
-      setStatus(`note generation error: ${error.message}`);
-      els.notesText.textContent = `Error: ${error.message}`;
+      const fallback = sourceTranscript
+        .split(/(?<=[.!?])\s+/)
+        .filter(Boolean)
+        .slice(0, 8)
+        .map((line) => `- ${line}`)
+        .join("\n");
+      els.notesText.textContent = `Title: Lecture Notes\nWriting Notes:\n${fallback || "- Unable to extract key points."}`;
+      setStatus(`note generation fallback: ${error.message}`);
     } finally {
       els.generateNotesBtn.disabled = false;
     }
   });
 
-  els.saveNotesBtn.addEventListener("click", () => {
-    const notesContent = els.notesText?.textContent;
-    if (!notesContent || notesContent.includes("Click") || notesContent.includes("Error")) {
-      setStatus("⚠️ Generate notes first before saving");
-      return;
-    }
-
+  els.saveNotesBtn.addEventListener("click", async () => {
     try {
-      const title = prompt("Session Title", "Lecture Notes") || "Lecture Notes";
-      if (!title) return;
-
-      const sessionData = {
-        id: Date.now(),
-        title,
-        notes: notesContent,
-        rawTranscript: els.rawText?.textContent || "",
-        focusedTranscript: els.focusText?.textContent || "",
-        language: els.langText?.textContent || "unknown",
-        createdAt: new Date().toISOString()
-      };
-
-      // Add to history list (store in memory for this session)
-      if (!window.sessionHistory) window.sessionHistory = [];
-      window.sessionHistory.unshift(sessionData);
-      saveSessionHistory();
-
-      // Render in Saved Sessions
-      renderSessionHistory();
-      setStatus("✅ Notes saved to Saved Sessions!");
+      await saveLectureHistoryEntry("Lecture Notes");
     } catch (error) {
       setStatus(`error saving notes: ${error.message}`);
     }
   });
 
-  function renderSessionHistory() {
-    if (!els.historyList) return;
-    const sessions = window.sessionHistory || [];
-
-    if (!sessions.length) {
-      els.historyList.innerHTML = "<li style='padding: 1rem; text-align: center; color: #a8a29e;'>No saved sessions yet</li>";
-      return;
-    }
-
-    els.historyList.innerHTML = sessions
-      .map(
-        (session) => `
-        <li class="history-item" style="border: 1px solid #d6d3d1; border-radius: 10px; padding: 0.8rem; margin-bottom: 0.5rem; background: #fffdfa;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <div>
-              <strong style="color: var(--ink);">${session.title}</strong>
-              <div style="font-size: 0.75rem; color: #a8a29e; margin-top: 0.3rem;">${new Date(session.createdAt).toLocaleString()}</div>
-            </div>
-            <div style="display: flex; gap: 0.5rem;">
-              <button class="btn btn-ghost" data-view-session="${session.id}" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;">View</button>
-              <button class="btn btn-ghost" data-delete-session="${session.id}" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;">Delete</button>
-            </div>
-          </div>
-        </li>
-      `
-      )
-      .join("");
-  }
-
-  // Handle view/delete session
-  if (els.historyList) {
-    els.historyList.addEventListener("click", (e) => {
-      const viewBtn = e.target.dataset.viewSession;
-      const deleteBtn = e.target.dataset.deleteSession;
-
-      if (viewBtn) {
-        const session = (window.sessionHistory || []).find((s) => s.id == viewBtn);
-        if (session) {
-          openSessionModal(session);
-        }
-      }
-
-      if (deleteBtn) {
-        if (confirm("Delete this session?")) {
-          window.sessionHistory = (window.sessionHistory || []).filter((s) => s.id != deleteBtn);
-          saveSessionHistory();
-          renderSessionHistory();
-          setStatus("🗑️ Session deleted");
-        }
-      }
-    });
-  }
-
   els.newThreadBtn.addEventListener("click", addThread);
+  els.threadTitleInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") addThread();
+  });
   els.threadSearch.addEventListener("input", renderThreads);
-  els.sendBtn.addEventListener("click", sendMessage);
+  els.msgType.addEventListener("change", () => {
+    const mode = els.msgType.value;
+    const needsFile = mode === "file" || mode === "image";
+    els.msgFile.classList.toggle("active", needsFile);
+    els.msgFile.accept = mode === "image" ? "image/*" : "";
+    els.msgInput.placeholder = needsFile ? `Optional ${mode} note` : "Write message";
+    if (!needsFile) els.msgFile.value = "";
+  });
+  els.msgType.dispatchEvent(new Event("change"));
+  els.sendBtn.addEventListener("click", () => {
+    sendMessage().catch((error) => setStatus(`message failed: ${error.message}`));
+  });
   els.msgInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") sendMessage();
+    if (e.key === "Enter" && els.msgType.value === "text") {
+      sendMessage().catch((error) => setStatus(`message failed: ${error.message}`));
+    }
   });
 
   els.threadList.addEventListener("click", (e) => {
+    const renameId = e.target.closest("[data-rename-thread]")?.dataset.renameThread;
+    if (renameId) {
+      const thread = inboxState.threads.find((t) => t.id === renameId);
+      if (!thread) return;
+      const nextTitle = prompt("Rename thread", thread.title);
+      if (!nextTitle || !nextTitle.trim()) return;
+      thread.title = nextTitle.trim();
+      commitInboxChange("thread renamed");
+      return;
+    }
+
+    const pinId = e.target.closest("[data-pin-thread]")?.dataset.pinThread;
+    if (pinId) {
+      const index = inboxState.threads.findIndex((t) => t.id === pinId);
+      if (index <= 0) return;
+      const [thread] = inboxState.threads.splice(index, 1);
+      inboxState.threads.unshift(thread);
+      inboxState.activeThreadId = thread.id;
+      commitInboxChange("thread moved to top");
+      return;
+    }
+
+    const deleteId = e.target.closest("[data-delete-thread]")?.dataset.deleteThread;
+    if (deleteId) {
+      const thread = inboxState.threads.find((t) => t.id === deleteId);
+      if (!thread) return;
+      if (!confirm(`Delete thread \"${thread.title}\"?`)) return;
+      inboxState.threads = inboxState.threads.filter((t) => t.id !== deleteId);
+      if (!inboxState.threads.length) {
+        createStarterThreadIfNeeded();
+      }
+      if (!inboxState.threads.some((t) => t.id === inboxState.activeThreadId)) {
+        inboxState.activeThreadId = inboxState.threads[0]?.id || null;
+      }
+      commitInboxChange("thread deleted");
+      return;
+    }
+
     const item = e.target.closest("[data-thread-id]");
     if (!item) return;
     inboxState.activeThreadId = item.dataset.threadId;
@@ -1472,18 +1857,51 @@ function attachEvents() {
 
   els.messageList.addEventListener("click", async (e) => {
     const copyId = e.target.dataset.copyMsg;
-    if (!copyId) return;
+    const viewId = e.target.dataset.viewMsg;
+    const editId = e.target.dataset.editMsg;
     const thread = getActiveThread();
-    const msg = thread?.messages?.find((m) => m.id === copyId);
-    if (!msg) return;
-    await navigator.clipboard.writeText(msg.text);
-    setStatus("code copied");
+
+    if (copyId) {
+      const msg = thread?.messages?.find((m) => m.id === copyId);
+      if (!msg) return;
+      await navigator.clipboard.writeText(msg.text);
+      setStatus("code copied");
+      return;
+    }
+
+    if (viewId) {
+      const msg = thread?.messages?.find((m) => m.id === viewId);
+      if (!msg?.file?.dataUrl) return;
+      if (msg.type === "image" || msg.file.type?.startsWith("image/")) {
+        openImageModal(msg.file.dataUrl, msg.file.name || "Image", msg.text || "");
+      }
+      return;
+    }
+
+    if (editId) {
+      const msg = thread?.messages?.find((m) => m.id === editId);
+      if (!msg) return;
+      if (msg.type !== "text") {
+        setStatus("only text messages can be edited");
+        return;
+      }
+
+      const nextText = prompt("Edit message", msg.text || "");
+      if (nextText == null) return;
+      const trimmed = nextText.trim();
+      if (!trimmed) {
+        setStatus("message cannot be empty");
+        return;
+      }
+
+      msg.text = trimmed;
+      commitInboxChange("message updated");
+    }
   });
 
   els.saveNoteBtn.addEventListener("click", saveNote);
   els.noteSearch.addEventListener("input", renderNotes);
-  
-  // Character counter for note title
+
   els.noteTitle.addEventListener("input", (e) => {
     const count = e.target.value.length;
     const counter = document.getElementById("titleCount");
@@ -1511,7 +1929,9 @@ function attachEvents() {
     const openId = e.target.dataset.openVault;
     if (openId) {
       const item = inboxState.vaultItems.find((v) => v.id === openId);
-      if (item) openImageModal(item.imageDataUrl, item.title || "Full image", item.info);
+      if (item) {
+        openImageModal(item.imageDataUrl, item.title || "Full image", item.info, { vaultId: item.id });
+      }
       return;
     }
 
@@ -1551,6 +1971,15 @@ function attachEvents() {
     if (e.target.dataset.closeModal === "true") closeImageModal();
   });
 
+  if (els.imageModalDelete) {
+    els.imageModalDelete.addEventListener("click", () => {
+      if (!activeVaultImageId) return;
+      inboxState.vaultItems = inboxState.vaultItems.filter((v) => v.id !== activeVaultImageId);
+      closeImageModal();
+      commitInboxChange("vault item deleted");
+    });
+  }
+
   els.noteModalClose.addEventListener("click", closeNoteModal);
   els.noteModal.addEventListener("click", (e) => {
     if (e.target.dataset.closeNoteModal === "true") closeNoteModal();
@@ -1566,42 +1995,23 @@ function attachEvents() {
       closeImageModal();
       closeNoteModal();
       closeSessionModal();
+      closeMobileSidebar();
     }
   });
 
   window.addEventListener("resize", syncNotesViewerHeight);
-}
-
-function loadSessionHistory() {
-  try {
-    const stored = localStorage.getItem("classscribe_session_history");
-    if (stored) {
-      window.sessionHistory = JSON.parse(stored);
-    } else {
-      window.sessionHistory = [];
-    }
-  } catch (error) {
-    console.warn("Failed to load session history:", error);
-    window.sessionHistory = [];
-  }
-}
-
-function saveSessionHistory() {
-  try {
-    localStorage.setItem("classscribe_session_history", JSON.stringify(window.sessionHistory || []));
-  } catch (error) {
-    console.warn("Failed to save session history:", error);
-  }
+  window.addEventListener("resize", syncResponsiveSidebarState);
 }
 
 async function bootstrap() {
   loadInboxCache();
-  loadSessionHistory();
+  inboxState.activeView = "home";
+  renderAccountName();
   createStarterThreadIfNeeded();
   renderInboxWorkspace();
+  switchWorkspaceView("home");
   attachEvents();
 
-  // Ensure height sync happens after DOM is fully rendered
   setTimeout(syncNotesViewerHeight, 100);
 
   if (token && username) {
@@ -1609,9 +2019,10 @@ async function bootstrap() {
     showApp();
     try {
       await Promise.all([loadHistory(), loadInboxStateFromServer()]);
+      switchWorkspaceView("home");
       setStatus("ready");
     } catch (error) {
-      // Stay logged in even if server sync fails - show app with cached data
+      switchWorkspaceView("home");
       setStatus(`ready (offline mode: ${error.message})`);
       console.warn("Server sync failed, using local cache:", error);
     }
@@ -1621,7 +2032,6 @@ async function bootstrap() {
   }
 }
 
-// Typewriter effect for hero section
 function initTypewriter() {
   const typewriterText = document.querySelector('.typewriter-text');
   if (!typewriterText) return;
@@ -1646,12 +2056,10 @@ function initTypewriter() {
     const currentPhrase = phrases[phraseIndex];
 
     if (!isDeleting && charIndex < currentPhrase.length) {
-      // Typing
       typewriterText.textContent = currentPhrase.substring(0, charIndex + 1);
       charIndex++;
       setTimeout(type, 50);
     } else if (!isDeleting && charIndex === currentPhrase.length) {
-      // Pause at end
       if (!isPaused) {
         isPaused = true;
         setTimeout(() => {
@@ -1661,28 +2069,23 @@ function initTypewriter() {
         }, 2000);
       }
     } else if (isDeleting && charIndex > 0) {
-      // Deleting
       typewriterText.textContent = currentPhrase.substring(0, charIndex - 1);
       charIndex--;
       setTimeout(type, 30);
     } else if (isDeleting && charIndex === 0) {
-      // Move to next phrase
       isDeleting = false;
       phraseIndex = (phraseIndex + 1) % phrases.length;
       setTimeout(type, 500);
     }
   }
 
-  // Start typing after a short delay
   setTimeout(type, 1000);
 }
 
-// Initialize typewriter when on landing page or home view
 if (document.querySelector('.typewriter-text')) {
   initTypewriter();
 }
 
-// Typewriter effect for showcase transcription mock
 function initShowcaseTypewriter() {
   const showcaseText = document.getElementById('showcaseTypewriter');
   if (!showcaseText) return;
@@ -1703,34 +2106,28 @@ function initShowcaseTypewriter() {
     const currentText = texts[textIndex];
 
     if (!isDeleting && charIndex < currentText.length) {
-      // Typing
       showcaseText.textContent = currentText.substring(0, charIndex + 1);
       charIndex++;
       setTimeout(typeShowcase, 40);
     } else if (!isDeleting && charIndex === currentText.length) {
-      // Pause and start deleting
       setTimeout(() => {
         isDeleting = true;
         typeShowcase();
       }, 2000);
     } else if (isDeleting && charIndex > 0) {
-      // Deleting
       showcaseText.textContent = currentText.substring(0, charIndex - 1);
       charIndex--;
       setTimeout(typeShowcase, 25);
     } else if (isDeleting && charIndex === 0) {
-      // Move to next text
       isDeleting = false;
       textIndex = (textIndex + 1) % texts.length;
       setTimeout(typeShowcase, 500);
     }
   }
 
-  // Start typing after a short delay
   setTimeout(typeShowcase, 800);
 }
 
-// Initialize showcase typewriter
 if (document.getElementById('showcaseTypewriter')) {
   initShowcaseTypewriter();
 }

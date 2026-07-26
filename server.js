@@ -147,31 +147,166 @@ async function callGemini(prompt, userText) {
   return text;
 }
 
+function wordCount(text) {
+  return String(text || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+}
+
+function transcriptFallbackNotes(transcript) {
+  const lines = String(transcript)
+    .split(/(?<=[.!?])\s+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+
+  return [
+    "Title: Lecture Notes",
+    "Writing Notes:",
+    ...lines.map((line) => `- ${line}`)
+  ].join("\n");
+}
+
+function looksGenericNotes(notes) {
+  const t = String(notes || "").toLowerCase();
+  const genericPhrases = [
+    "productive learning environment",
+    "encourage active participation",
+    "prepare necessary materials",
+    "potential questions and challenges",
+    "step-by-step plan"
+  ];
+  return genericPhrases.some((p) => t.includes(p));
+}
+
+function isTooShortComparedToSource(candidate, source, ratio = 0.5) {
+  const c = wordCount(candidate);
+  const s = wordCount(source);
+  if (!s) return false;
+  return c < Math.max(8, Math.floor(s * ratio));
+}
+
+function uniqueTokenSet(text) {
+  return new Set(
+    String(text || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter(Boolean)
+  );
+}
+
+function deterministicFocusCleanup(text) {
+  const fillerPatterns = [
+    /\b(?:uh+|um+|hmm+|huh+|ah+|er+|mm+)\b/gi,
+    /\b(?:okay+|ok+|alright+|right+)\b(?=[,\s]|$)/gi,
+    /\b(?:you know|i mean|like)\b/gi,
+    /\b(?:blah\s*blah+)\b/gi
+  ];
+
+  let cleaned = String(text || "");
+
+  for (const pattern of fillerPatterns) {
+    cleaned = cleaned.replace(pattern, " ");
+  }
+
+  cleaned = cleaned
+    .replace(/\b(\w+)(\s+\1\b){1,}/gi, "$1")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.!?;:])/g, "$1")
+    .replace(/([,.!?;:]){2,}/g, "$1")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return cleaned || String(text || "").trim();
+}
+
+function hasNonLatinScript(text) {
+  return /[\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/.test(String(text || ""));
+}
+
+async function forceEnglishOnly(text) {
+  const source = String(text || "").trim();
+  if (!source) return "";
+
+  const prompt = [
+    "Convert the input to clear English only.",
+    "Translate any non-English words/phrases fully to English.",
+    "Keep the same meaning and sequence.",
+    "Do not summarize. Do not add extra information.",
+    "Return plain text only."
+  ].join("\n");
+
+  try {
+    const out = (await callGroqChat(prompt, source, { temperature: 0.0 }))?.trim() || "";
+    if (out) return out;
+  } catch {
+  }
+
+  if (!GEMINI_API_KEY) return "";
+  try {
+    const out = (await callGemini(prompt, source))?.trim() || "";
+    return out;
+  } catch {
+    return "";
+  }
+}
+
 async function translateToEnglish(rawTranscript) {
-  if (!rawTranscript.trim()) {
+  const source = String(rawTranscript || "").trim();
+  if (!source) {
     return { detectedLanguage: "unknown", englishTranscript: "" };
   }
 
   const prompt = [
-    "Detect input language and translate to clear classroom English.",
-    "Supported priority languages: English, Hindi, Odia.",
+    "Detect input language and translate transcript into natural, grammatically-correct English.",
+    "If input is already English, improve clarity but keep original meaning and full details.",
+    "DO NOT summarize, DO NOT shorten, DO NOT omit teaching content.",
+    "Never return Hindi/Odia/other language in output transcript.",
     "Return strict JSON only:",
     '{"detectedLanguage":"English|Hindi|Odia|Other","englishTranscript":"..."}',
     "Do not include markdown fences."
   ].join("\n");
 
   try {
-    const text = await callGroqChat(prompt, rawTranscript, { temperature: 0.1 });
+    const text = await callGroqChat(prompt, source, { temperature: 0.05 });
     const parsed = parseJsonFromText(text) || {};
-    return {
-      detectedLanguage: parsed.detectedLanguage || "Other",
-      englishTranscript: parsed.englishTranscript || rawTranscript
-    };
+
+    const detectedLanguage = String(parsed.detectedLanguage || "Other");
+    let englishTranscript = String(parsed.englishTranscript || "").trim();
+
+    if (!englishTranscript) {
+      englishTranscript = detectedLanguage.toLowerCase() === "english" ? source : "";
+    }
+
+    if (detectedLanguage.toLowerCase() !== "english" || hasNonLatinScript(englishTranscript)) {
+      const strictPass = await forceEnglishOnly(englishTranscript || source);
+      if (strictPass) englishTranscript = strictPass;
+    }
+
+    if (isTooShortComparedToSource(englishTranscript, source, 0.55)) {
+      const retry = await forceEnglishOnly(source);
+      if (retry) englishTranscript = retry;
+    }
+
+    if (!englishTranscript) {
+      englishTranscript = "Translation unavailable right now. Please retry.";
+    }
+
+    if (hasNonLatinScript(englishTranscript)) {
+      englishTranscript = "Translation unavailable right now. Please retry.";
+    }
+
+    return { detectedLanguage, englishTranscript };
   } catch (error) {
     console.warn("Groq translate fallback:", error.message);
+    const retry = await forceEnglishOnly(source);
     return {
       detectedLanguage: "Other",
-      englishTranscript: rawTranscript
+      englishTranscript: retry && !hasNonLatinScript(retry)
+        ? retry
+        : "Translation unavailable right now. Please retry."
     };
   }
 }
@@ -179,46 +314,36 @@ async function translateToEnglish(rawTranscript) {
 async function generateNotes(transcript) {
   const prompt = [
     "You are an expert classroom note maker.",
-    "Create concise notes from transcript.",
+    "Generate notes strictly grounded in the provided transcript.",
+    "Do NOT output generic teaching templates.",
+    "Do NOT invent extra recommendations not present in transcript.",
+    "Capture key concepts, definitions, examples, steps, and conclusions mentioned by speaker.",
     "Output plain text only in exactly this structure:",
     "Title: <short and specific>",
     "Writing Notes:",
     "- bullet 1",
     "- bullet 2",
     "- bullet 3",
-    "Use 6-10 bullets, focused on teachable content and action points."
+    "Use 6-10 bullets with concrete content from transcript."
   ].join("\n");
 
   try {
-    return await callGroqChat(prompt, transcript, { temperature: 0.2 });
+    const notes = await callGroqChat(prompt, transcript, { temperature: 0.15 });
+    if (!notes?.trim() || looksGenericNotes(notes)) {
+      return transcriptFallbackNotes(transcript);
+    }
+    return notes;
   } catch (error) {
     console.warn("Groq notes fallback:", error.message);
-    return [
-      "Title: Lecture Notes",
-      "Writing Notes:",
-      ...String(transcript)
-        .split(/(?<=[.!?])\s+/)
-        .filter(Boolean)
-        .slice(0, 8)
-        .map((line) => `- ${line}`)
-    ].join("\n");
+    return transcriptFallbackNotes(transcript);
   }
 }
 
 async function teacherFocusFilter(englishTranscript) {
-  const prompt = [
-    "You clean noisy classroom transcript.",
-    "Keep only teacher instructional content.",
-    "Remove side chatter, repetition, and filler words.",
-    "Return plain text only."
-  ].join("\n");
+  const source = String(englishTranscript || "").trim();
+  if (!source) return "";
 
-  try {
-    return await callGroqChat(prompt, englishTranscript, { temperature: 0.1 });
-  } catch (error) {
-    console.warn("Groq focus fallback:", error.message);
-    return englishTranscript;
-  }
+  return deterministicFocusCleanup(source);
 }
 
 async function transcribeAudioBuffer(fileBuffer, fileName) {
@@ -282,7 +407,7 @@ function authRequired(req, res, next) {
 ensureDataFiles();
 
 app.use(cors());
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "50mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/api/health", (req, res) => {
@@ -342,14 +467,12 @@ app.post("/api/transcribe-chunk", upload.single("audio"), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: "Missing audio file." });
 
-    const focusMode = String(req.body?.focusMode || "false") === "true";
-    
     try {
       const rawTranscript = await transcribeAudioBuffer(req.file.buffer, req.file.originalname);
       const translated = await translateToEnglish(rawTranscript);
 
       let focusedEnglish = translated.englishTranscript;
-      if (focusMode && translated.englishTranscript.trim()) {
+      if (translated.englishTranscript.trim()) {
         focusedEnglish = await teacherFocusFilter(translated.englishTranscript);
       }
 
@@ -360,7 +483,6 @@ app.post("/api/transcribe-chunk", upload.single("audio"), async (req, res) => {
         focusedEnglish: focusedEnglish || ""
       });
     } catch (transcribeError) {
-      // If chunk transcription fails (audio too short), return empty result
       console.warn("Chunk transcription skipped:", transcribeError.message);
       return res.json({
         detectedLanguage: "pending",
@@ -379,12 +501,11 @@ app.post("/api/transcribe", upload.single("audio"), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: "Missing audio file." });
 
-    const focusMode = String(req.body?.focusMode || "false") === "true";
     const rawTranscript = await transcribeAudioBuffer(req.file.buffer, req.file.originalname);
     const translated = await translateToEnglish(rawTranscript);
 
     let focusedEnglish = translated.englishTranscript;
-    if (focusMode && translated.englishTranscript.trim()) {
+    if (translated.englishTranscript.trim()) {
       focusedEnglish = await teacherFocusFilter(translated.englishTranscript);
     }
 
@@ -422,13 +543,12 @@ app.post("/api/notes", async (req, res) => {
 app.post("/api/translate-text", async (req, res) => {
   try {
     const text = String(req.body?.text || "").trim();
-    const focusMode = Boolean(req.body?.focusMode);
     if (!text) return res.status(400).json({ error: "Missing text." });
 
     const translated = await translateToEnglish(text);
     let focusedEnglish = translated.englishTranscript;
 
-    if (focusMode && translated.englishTranscript.trim()) {
+    if (translated.englishTranscript.trim()) {
       focusedEnglish = await teacherFocusFilter(translated.englishTranscript);
     }
 
@@ -444,6 +564,7 @@ app.post("/api/translate-text", async (req, res) => {
 });
 
 app.post("/api/history", authRequired, async (req, res) => {
+  const now = Date.now();
   const item = {
     id: uuidv4(),
     userId: req.user.id,
@@ -453,6 +574,7 @@ app.post("/api/history", authRequired, async (req, res) => {
     englishTranscript: String(req.body?.englishTranscript || ""),
     focusedTranscript: String(req.body?.focusedTranscript || ""),
     notes: String(req.body?.notes || ""),
+    order: Number(req.body?.order || now),
     createdAt: new Date().toISOString()
   };
 
@@ -466,7 +588,11 @@ app.post("/api/history", authRequired, async (req, res) => {
 app.get("/api/history", authRequired, (req, res) => {
   const notes = readJsonArray(notesFile)
     .filter((n) => n.userId === req.user.id)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    .sort((a, b) => {
+      const ao = Number(a.order || new Date(a.createdAt).getTime());
+      const bo = Number(b.order || new Date(b.createdAt).getTime());
+      return bo - ao;
+    });
   return res.json({ items: notes });
 });
 
@@ -475,6 +601,39 @@ app.get("/api/history/:id", authRequired, (req, res) => {
   const item = notes.find((n) => n.id === req.params.id && n.userId === req.user.id);
   if (!item) return res.status(404).json({ error: "Not found" });
   return res.json(item);
+});
+
+app.put("/api/history/:id", authRequired, (req, res) => {
+  const notes = readJsonArray(notesFile);
+  const idx = notes.findIndex((n) => n.id === req.params.id && n.userId === req.user.id);
+  if (idx < 0) return res.status(404).json({ error: "Not found" });
+
+  const nextTitle = String(req.body?.title || "").trim();
+  if (!nextTitle) return res.status(400).json({ error: "Title is required." });
+
+  notes[idx].title = nextTitle;
+  writeJsonArray(notesFile, notes);
+  return res.json({ ok: true, item: notes[idx] });
+});
+
+app.post("/api/history/:id/move-top", authRequired, (req, res) => {
+  const notes = readJsonArray(notesFile);
+  const idx = notes.findIndex((n) => n.id === req.params.id && n.userId === req.user.id);
+  if (idx < 0) return res.status(404).json({ error: "Not found" });
+
+  notes[idx].order = Date.now();
+  writeJsonArray(notesFile, notes);
+  return res.json({ ok: true });
+});
+
+app.delete("/api/history/:id", authRequired, (req, res) => {
+  const notes = readJsonArray(notesFile);
+  const exists = notes.some((n) => n.id === req.params.id && n.userId === req.user.id);
+  if (!exists) return res.status(404).json({ error: "Not found" });
+
+  const next = notes.filter((n) => !(n.id === req.params.id && n.userId === req.user.id));
+  writeJsonArray(notesFile, next);
+  return res.json({ ok: true });
 });
 
 app.get("/api/inbox/state", authRequired, (req, res) => {
@@ -525,10 +684,7 @@ app.get("/api/export/pdf/:id", authRequired, (req, res) => {
   doc.text(`Detected Language: ${item.detectedLanguage}`);
   doc.moveDown();
   doc.fontSize(14).text("Notes");
-  doc.fontSize(11).text(item.notes || "");
-  doc.moveDown();
-  doc.fontSize(14).text("English Transcript");
-  doc.fontSize(11).text(item.focusedTranscript || item.englishTranscript || "");
+  doc.fontSize(11).text(item.notes || "No notes available.");
   doc.end();
 });
 
@@ -548,12 +704,7 @@ app.get("/api/export/docx/:id", authRequired, async (req, res) => {
           new Paragraph(`Detected Language: ${item.detectedLanguage}`),
           new Paragraph(" "),
           new Paragraph({ children: [new TextRun({ text: "Notes", bold: true })] }),
-          ...String(item.notes || "")
-            .split("\n")
-            .map((line) => new Paragraph(line)),
-          new Paragraph(" "),
-          new Paragraph({ children: [new TextRun({ text: "English Transcript", bold: true })] }),
-          ...String(item.focusedTranscript || item.englishTranscript || "")
+          ...String(item.notes || "No notes available.")
             .split("\n")
             .map((line) => new Paragraph(line))
         ]

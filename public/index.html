@@ -17,7 +17,6 @@
   <body>
     <div class="bg-grid" aria-hidden="true"></div>
 
-    <!-- Landing Page -->
     <section class="landing" id="landingPage">
       <div class="landing-container">
         <div class="landing-hero">
@@ -86,7 +85,7 @@
           </div>
         </div>
 
-        <div class="landing-auth">
+        <div class="landing-auth" id="loginSection">
           <div class="auth-card">
             <div class="auth-header">
               <div class="auth-logo">CS</div>
@@ -124,18 +123,24 @@
         </div>
       </div>
 
-      <div class="landing-footer">
-        <p>Built with modern web technologies</p>
-        <div class="tech-stack">
-          <span>Express.js</span>
-          <span>Groq AI</span>
-          <span>Web Speech API</span>
-        </div>
-      </div>
     </section>
 
-    <!-- Main App (hidden until login) -->
     <main class="app-shell" id="appShell" style="display: none;">
+      <header class="mobile-topbar" id="mobileTopbar">
+        <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Open menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+        <div class="mobile-brand">
+          <span class="sidebar-logo">CS</span>
+          <span class="mobile-brand-name">ClassScribe</span>
+        </div>
+      </header>
+      <div class="mobile-sidebar-backdrop" id="mobileSidebarBackdrop" aria-hidden="true"></div>
+
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-brand">
           <span class="sidebar-logo">CS</span>
@@ -234,17 +239,25 @@
           <input id="importInput" type="file" accept="application/json" hidden />
         </div>
 
+        <div class="sidebar-account">
+          <div class="sidebar-account-row">
+            <i class="fas fa-user-circle" aria-hidden="true"></i>
+            <span id="accountName">Guest</span>
+          </div>
+          <button id="logoutBtn" class="sidebar-logout-btn" type="button" title="Logout">
+            <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
+            <span>Logout</span>
+          </button>
+        </div>
+
         <div class="sidebar-status">
           <div class="status-dot"></div>
           <span id="statusText">idle</span>
         </div>
       </aside>
 
-      <!-- Home View -->
       <section class="view active" id="view-home">
         <div class="home-page">
-
-          <!-- Hero Section -->
           <div class="hero-section">
             <div class="hero-content">
               <div class="hero-badges">
@@ -344,8 +357,7 @@
             </div>
           </div>
 
-          <!-- Features Showcase -->
-          <div class="showcase-section">
+          <div class="showcase-section" id="featuresSection">
             <div class="section-header">
               <span class="section-tag">Features</span>
               <h2>Everything You Need</h2>
@@ -353,7 +365,6 @@
             </div>
 
             <div class="showcase-grid">
-              <!-- Feature 1: Transcription -->
               <div class="showcase-item">
                 <div class="showcase-image">
                   <div class="mock-ui transcription-mock">
@@ -398,7 +409,6 @@
                 </div>
               </div>
 
-              <!-- Feature 2: Smart Notes -->
               <div class="showcase-item reverse">
                 <div class="showcase-image">
                   <div class="mock-ui notes-mock">
@@ -443,7 +453,6 @@
                 </div>
               </div>
 
-              <!-- Feature 3: Photo Vault -->
               <div class="showcase-item">
                 <div class="showcase-image">
                   <div class="mock-ui vault-mock">
@@ -479,7 +488,6 @@
             </div>
           </div>
 
-          <!-- Stats Section -->
           <div class="stats-section">
             <div class="stats-grid">
               <div class="stat-card">
@@ -527,8 +535,7 @@
             </div>
           </div>
 
-          <!-- Core Capabilities -->
-          <div class="capabilities-section">
+          <div class="capabilities-section" id="capabilitiesSection">
             <div class="section-header">
               <span class="section-tag">Capabilities</span>
               <h2>What You Can Do</h2>
@@ -634,26 +641,30 @@
 
       <section class="view" id="view-inbox">
         <div class="inbox-layout">
-          <article class="panel">
+          <article class="panel inbox-thread-panel">
             <h2>Threads</h2>
-            <div class="row">
+            <div class="thread-tools">
               <input id="threadSearch" placeholder="Search threads" />
-              <button id="newThreadBtn" class="btn btn-primary">+ Thread</button>
+              <div class="thread-create">
+                <input id="threadTitleInput" placeholder="New thread name" />
+                <button id="newThreadBtn" class="btn btn-primary">+ Thread</button>
+              </div>
             </div>
             <ul id="threadList" class="thread-list"></ul>
           </article>
 
-          <article class="panel">
+          <article class="panel inbox-chat-panel">
             <h2 id="chatHead">Select or create a thread</h2>
             <div id="messageList" class="message-list"></div>
             <div class="composer">
               <input id="msgInput" placeholder="Write message" />
               <select id="msgType">
                 <option value="text">Text</option>
-                <option value="code">Code</option>
-                <option value="info">Info</option>
+                <option value="image">Images</option>
+                <option value="file">Files</option>
               </select>
               <button id="sendBtn" class="btn btn-primary">Send</button>
+              <input id="msgFile" class="composer-file" type="file" />
             </div>
           </article>
         </div>
@@ -712,18 +723,40 @@
       </section>
 
       <section class="view" id="view-vault">
-        <div class="vault-grid">
-          <article class="panel">
-            <h2>Photo Vault</h2>
-            <input id="vaultTitle" placeholder="Photo title" />
-            <textarea id="vaultInfo" class="textarea short" placeholder="Context or message"></textarea>
-            <input id="vaultPhoto" type="file" accept="image/*" />
-            <p class="hint">Tip: Paste screenshots with Ctrl+V.</p>
-            <button id="saveVaultBtn" class="btn btn-primary">Save to Vault</button>
+        <div class="vault-grid vault-layout-pro">
+          <article class="panel vault-panel vault-upload-panel">
+            <div class="vault-panel-head">
+              <h2>Photo Vault</h2>
+              <p>Save lecture screenshots and v</p>isual references with context.</p>
+            </div>
+
+            <div class="vault-form">
+              <div class="form-group">
+                <label for="vaultTitle" class="form-label">Photo Title</label>
+                <input id="vaultTitle" class="form-input" placeholder="e.g., React state diagram" />
+              </div>
+
+              <div class="form-group vault-info-group">
+                <label for="vaultInfo" class="form-label">Notes / Context</label>
+                <textarea id="vaultInfo" class="form-textarea vault-info-textarea" placeholder="Add context, summary, or reminder for this image"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="vaultPhoto" class="form-label">Choose Photo</label>
+                <input id="vaultPhoto" type="file" accept="image/*" />
+                <p class="hint">Tip: You can also paste screenshots with Ctrl+V.</p>
+              </div>
+            </div>
+
+            <button id="saveVaultBtn" class="btn btn-primary vault-save-btn">Save to Vault</button>
           </article>
 
-          <article class="panel">
-            <h2>Saved Photos</h2>
+          <article class="panel vault-panel vault-gallery-panel">
+            <div class="vault-panel-head">
+              <h2>Saved Photos</h2>
+              <p>Your saved visuals appear here. Tap any image to preview it.</p>
+            </div>
+
             <div id="vaultEmptyState" class="vault-empty-state">
               <i class="fas fa-images"></i>
               <p>No photos saved yet</p>
@@ -753,6 +786,43 @@
           </article>
         </div>
       </section>
+
+      <footer class="site-footer workspace-footer" aria-label="Workspace footer">
+        <div class="site-footer-top">
+          <div class="site-footer-brand">
+            <span class="site-footer-logo">CS</span>
+            <div>
+              <strong>ClassScribe AI Workspace</strong>
+              <p>Built for focused study and clean organization.</p>
+            </div>
+          </div>
+
+          <nav class="site-footer-links" aria-label="Workspace navigation">
+            <button type="button" class="site-footer-link" data-nav="home">Home</button>
+            <button type="button" class="site-footer-link" data-nav="lecture">Lecture</button>
+            <button type="button" class="site-footer-link" data-nav="inbox">Threads</button>
+            <button type="button" class="site-footer-link" data-nav="notes">Notes</button>
+            <button type="button" class="site-footer-link" data-nav="vault">Vault</button>
+            <button type="button" class="site-footer-link" data-nav="snippets">Snippets</button>
+          </nav>
+
+          <div class="site-footer-social" aria-label="Social links">
+            <a href="https://github.com/LegendarySumit" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+              <i class="fab fa-github"></i>
+            </a>
+            <a href="https://linkedin.com/in/sumit-kumar-prusty-5aa934332" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+              <i class="fab fa-linkedin"></i>
+            </a>
+            <a href="mailto:shirotprusty4444@gmail.com" aria-label="Email support">
+              <i class="fas fa-envelope"></i>
+            </a>
+          </div>
+        </div>
+
+        <div class="site-footer-bottom">
+          <span>Need help? <a href="mailto:support@classscribe.ai">support@classscribe.ai</a></span>
+        </div>
+      </footer>
     </main>
 
     <div id="imageModal" class="image-modal" aria-hidden="true">
@@ -763,6 +833,9 @@
         <div id="imageModalDetails" class="image-modal-details">
           <h3 id="imageModalTitle"></h3>
           <p id="imageModalInfo"></p>
+          <div class="image-modal-actions">
+            <button id="imageModalDelete" class="btn btn-danger image-modal-delete" type="button">Delete</button>
+          </div>
         </div>
       </div>
     </div>
@@ -781,22 +854,10 @@
       <div class="image-modal-backdrop" data-close-session-modal="true"></div>
       <div class="image-modal-content panel session-modal-content">
         <button id="sessionModalClose" class="btn btn-ghost modal-close" type="button">Close</button>
-        <h3 id="sessionModalTitle" style="margin-bottom: 0.5rem;"></h3>
-        <p id="sessionModalMeta" class="meta" style="margin-bottom: 1rem; font-size: 0.85rem; color: #a8a29e;"></p>
-        <div style="margin-bottom: 1.5rem;">
-          <h4 style="margin-bottom: 0.5rem; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em;">Notes</h4>
-          <pre id="sessionModalNotes" class="scroll session-modal-section" style="max-height: 200px;"></pre>
-        </div>
-        <div style="margin-bottom: 1.5rem;">
-          <h4 style="margin-bottom: 0.5rem; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em;">Raw Transcript</h4>
-          <pre id="sessionModalRawTranscript" class="scroll session-modal-section" style="max-height: 150px;"></pre>
-        </div>
-        <div style="margin-bottom: 1.5rem;">
-          <h4 style="margin-bottom: 0.5rem; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em;">Focused Transcript</h4>
-          <pre id="sessionModalFocusedTranscript" class="scroll session-modal-section" style="max-height: 150px;"></pre>
-        </div>
-        <div>
-          <p style="font-size: 0.85rem;"><strong>Language:</strong> <span id="sessionModalLanguage"></span></p>
+        <h3 id="sessionModalTitle">Saved Smart Notes</h3>
+        <p id="sessionModalMeta" class="meta"></p>
+        <div class="session-modal-notes-wrap">
+          <div id="sessionModalNotes" class="note-modal-body session-modal-notes"></div>
         </div>
       </div>
     </div>
