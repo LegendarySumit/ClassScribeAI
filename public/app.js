@@ -138,6 +138,34 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+function renderNoteMarkdown(value) {
+  const escaped = escapeHtml(value || "");
+  const blocks = [];
+  const withCodeBlocks = escaped.replace(/```([\w-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    const index = blocks.length;
+    blocks.push(`<pre class="note-code-block"><code>${code.trim()}</code></pre>`);
+    return `\n@@NOTE_CODE_BLOCK_${index}@@\n`;
+  });
+
+  let html = withCodeBlocks
+    .replace(/`([^`]+)`/g, '<code class="note-inline-code">$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .split(/\n{2,}/)
+    .map((paragraph) => {
+      const trimmed = paragraph.trim();
+      if (!trimmed) return "";
+      if (/^@@NOTE_CODE_BLOCK_\d+@@$/.test(trimmed)) return trimmed;
+      return `<p>${trimmed.replace(/\n/g, "<br>")}</p>`;
+    })
+    .join("");
+
+  blocks.forEach((block, index) => {
+    html = html.replace(`@@NOTE_CODE_BLOCK_${index}@@`, block);
+  });
+
+  return html;
+}
+
 function resetTranscriptViews() {
   if (els.rawText) els.rawText.textContent = "";
   if (els.englishText) els.englishText.textContent = "";
@@ -418,7 +446,7 @@ function syncNotesViewerHeight() {
 function openNoteModal(note) {
   els.noteModalTitle.textContent = note.title || "Untitled";
   els.noteModalMeta.textContent = fmt(note.createdAt);
-  els.noteModalBody.textContent = note.body || "";
+  els.noteModalBody.innerHTML = renderNoteMarkdown(note.body || "");
   els.noteModal.classList.add("open");
   els.noteModal.setAttribute("aria-hidden", "false");
 }
@@ -428,7 +456,7 @@ function closeNoteModal() {
   els.noteModal.setAttribute("aria-hidden", "true");
   els.noteModalTitle.textContent = "Note";
   els.noteModalMeta.textContent = "";
-  els.noteModalBody.textContent = "";
+  els.noteModalBody.innerHTML = "";
 }
 
 function openSessionModal(session) {
