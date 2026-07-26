@@ -58,6 +58,8 @@ const els = {
   vaultList: document.getElementById("vaultList"),
   imageModal: document.getElementById("imageModal"),
   imageModalImg: document.getElementById("imageModalImg"),
+  imageModalTitle: document.getElementById("imageModalTitle"),
+  imageModalInfo: document.getElementById("imageModalInfo"),
   imageModalClose: document.getElementById("imageModalClose"),
 
   noteModal: document.getElementById("noteModal"),
@@ -453,10 +455,15 @@ function closeSessionModal() {
 }
 
 function renderVault() {
+  const emptyState = document.getElementById('vaultEmptyState');
+
   if (!inboxState.vaultItems.length) {
-    els.vaultList.innerHTML = "<div class='vault-card'><div class='meta'>No photos yet.</div></div>";
+    els.vaultList.innerHTML = "";
+    if (emptyState) emptyState.classList.add('active');
     return;
   }
+
+  if (emptyState) emptyState.classList.remove('active');
 
   els.vaultList.innerHTML = inboxState.vaultItems
     .map(
@@ -695,9 +702,11 @@ async function importBackup(file) {
   }
 }
 
-function openImageModal(src, altText = "Full preview") {
+function openImageModal(src, altText = "Full preview", info = "") {
   els.imageModalImg.src = src;
   els.imageModalImg.alt = altText;
+  els.imageModalTitle.textContent = altText;
+  els.imageModalInfo.textContent = info || "No additional context";
   els.imageModal.classList.add("open");
   els.imageModal.setAttribute("aria-hidden", "false");
 }
@@ -706,6 +715,8 @@ function closeImageModal() {
   els.imageModal.classList.remove("open");
   els.imageModal.setAttribute("aria-hidden", "true");
   els.imageModalImg.src = "";
+  els.imageModalTitle.textContent = "";
+  els.imageModalInfo.textContent = "";
 }
 
 async function handleGlobalPaste(e) {
@@ -1472,7 +1483,7 @@ function attachEvents() {
     const openId = e.target.dataset.openVault;
     if (openId) {
       const item = inboxState.vaultItems.find((v) => v.id === openId);
-      if (item) openImageModal(item.imageDataUrl, item.title || "Full image");
+      if (item) openImageModal(item.imageDataUrl, item.title || "Full image", item.info);
       return;
     }
 

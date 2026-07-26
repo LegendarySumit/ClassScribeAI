@@ -1656,7 +1656,8 @@ h2 {
   width: 100%;
 }
 
-.snip-grid .panel {
+.snip-grid .panel,
+.vault-grid .panel {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -1664,22 +1665,27 @@ h2 {
   overflow: hidden;
 }
 
-.snip-grid .panel > input {
+.snip-grid .panel > input,
+.vault-grid .panel > input,
+.vault-grid .panel > .hint {
   margin: 0;
   flex-shrink: 0;
 }
 
-.snip-grid .panel textarea {
+.snip-grid .panel textarea,
+.vault-grid .panel textarea {
   margin: 0;
   flex: 1;
   overflow-y: auto;
 }
 
-.snip-grid .panel button {
+.snip-grid .panel button,
+.vault-grid .panel button {
   flex-shrink: 0;
 }
 
-.snip-empty-state {
+.snip-empty-state,
+.vault-empty-state {
   display: none;
   flex-direction: column;
   align-items: center;
@@ -1690,18 +1696,21 @@ h2 {
   transform: translateY(120px);
 }
 
-.snip-empty-state.active {
+.snip-empty-state.active,
+.vault-empty-state.active {
   display: flex !important;
 }
 
-.snip-empty-state i {
+.snip-empty-state i,
+.vault-empty-state i {
   font-size: 3rem;
   color: #d6d3d1;
   margin-bottom: 1rem;
   display: block;
 }
 
-.snip-empty-state p {
+.snip-empty-state p,
+.vault-empty-state p {
   margin: 0;
   font-size: 1rem;
   color: #78716c;
@@ -1921,8 +1930,17 @@ h2 {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 0.65rem;
-  max-height: 600px;
-  overflow: auto;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  align-content: start;
+}
+
+.vault-card {
+  height: 320px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .vault-card img {
@@ -1932,6 +1950,35 @@ h2 {
   border-radius: 8px;
   cursor: zoom-in;
   border: 1px solid #d6d3d1;
+  flex-shrink: 0;
+}
+
+.vault-card .meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vault-card .meta strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vault-card p {
+  flex: 1;
+  margin: 0.5rem 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+}
+
+.vault-card .row {
+  margin-top: auto;
+  flex-shrink: 0;
 }
 
 .image-modal {
@@ -1969,9 +2016,33 @@ h2 {
 
 #imageModalImg {
   width: 100%;
-  max-height: 82vh;
+  max-height: 62vh;
   object-fit: contain;
   border-radius: 10px;
+}
+
+.image-modal-details {
+  margin-top: 1rem;
+  padding: 0.85rem;
+  border: 1px solid #d6d3d1;
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+
+.image-modal-details h3 {
+  margin: 0 0 0.5rem;
+  padding-right: 4rem;
+  font-size: 1rem;
+}
+
+.image-modal-details p {
+  margin: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: #57534e;
+  line-height: 1.5;
 }
 
 .note-modal-body {

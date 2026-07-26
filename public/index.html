@@ -724,6 +724,10 @@
 
           <article class="panel">
             <h2>Saved Photos</h2>
+            <div id="vaultEmptyState" class="vault-empty-state">
+              <i class="fas fa-images"></i>
+              <p>No photos saved yet</p>
+            </div>
             <div id="vaultList" class="vault-list"></div>
           </article>
         </div>
@@ -756,6 +760,10 @@
       <div class="image-modal-content panel">
         <button id="imageModalClose" class="btn btn-ghost modal-close" type="button">Close</button>
         <img id="imageModalImg" alt="Full preview" />
+        <div id="imageModalDetails" class="image-modal-details">
+          <h3 id="imageModalTitle"></h3>
+          <p id="imageModalInfo"></p>
+        </div>
       </div>
     </div>
 
