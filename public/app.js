@@ -479,10 +479,15 @@ function renderVault() {
 }
 
 function renderSnippets() {
+  const emptyState = document.getElementById('snippetEmptyState');
+  
   if (!inboxState.snippets.length) {
-    els.snippetList.innerHTML = "<li class='snip-item'>No snippets yet.</li>";
+    els.snippetList.innerHTML = "";
+    if (emptyState) emptyState.classList.add('active');
     return;
   }
+  
+  if (emptyState) emptyState.classList.remove('active');
 
   els.snippetList.innerHTML = inboxState.snippets
     .map(

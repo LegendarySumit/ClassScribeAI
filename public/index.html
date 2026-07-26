@@ -12,6 +12,7 @@
     />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   </head>
   <body>
     <div class="bg-grid" aria-hidden="true"></div>
@@ -740,6 +741,10 @@
 
           <article class="panel">
             <h2>Saved Snippets</h2>
+            <div id="snippetEmptyState" class="snip-empty-state">
+              <i class="fas fa-code"></i>
+              <p>No code snippets saved yet</p>
+            </div>
             <ul id="snippetList" class="stack-list"></ul>
           </article>
         </div>
