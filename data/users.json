@@ -1,0 +1,20 @@
+[
+  {
+    "id": "7f526225-33cf-450a-b215-8e020a148f19",
+    "username": "sumit",
+    "passwordHash": "$2a$10$FFrQuxm7b7nt9ZlUFPsRW.EYMthLfsSOK/E2nLGmIve4AdkGqUzg2",
+    "createdAt": "2026-03-23T08:24:09.581Z"
+  },
+  {
+    "id": "a5ff2b70-9092-42be-82a4-eb87bb31e098",
+    "username": "sumit04",
+    "passwordHash": "$2a$10$b8XIpk0YGv3qNN2KVVhDI.rI4D5FzKWCaQTYki2DNgrEHtY5.Az6C",
+    "createdAt": "2026-03-24T09:53:42.255Z"
+  },
+  {
+    "id": "341df90a-a357-44dd-b516-70390b4122b4",
+    "username": "schmidt",
+    "passwordHash": "$2a$10$0xN6UtAbJULB8roRIfZ.pOxjOldeX4gHAe6FcVsIPA2sNaqxbRTUW",
+    "createdAt": "2026-03-24T10:14:37.908Z"
+  }
+]

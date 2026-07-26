@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClassScribe AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  </head>
+  <body>
+    <div class="bg-grid" aria-hidden="true"></div>
+
+    <!-- Landing Page -->
+    <section class="landing" id="landingPage">
+      <div class="landing-container">
+        <div class="landing-hero">
+          <div class="landing-badge-row">
+            <span class="landing-badge">AI-Powered</span>
+            <span class="landing-badge accent">Unified Workspace</span>
+          </div>
+
+          <h1 class="landing-title">
+            <span class="title-line">ClassScribe</span>
+            <span class="title-highlight-right">AI</span>
+          </h1>
+
+          <p class="landing-tagline">
+            Transform your classroom experience with live transcription,
+            smart notes, and an all-in-one productivity workspace.
+          </p>
+
+          <div class="landing-features">
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polygon points="10,8 16,12 10,16"/>
+                </svg>
+              </div>
+              <h3>Live Transcription</h3>
+              <p>Real-time speech-to-text with AI-powered accuracy</p>
+            </div>
+
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+              </div>
+              <h3>Smart Notes</h3>
+              <p>Auto-generated summaries and key points extraction</p>
+            </div>
+
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+              </div>
+              <h3>Photo Vault</h3>
+              <p>Secure storage for lecture slides and screenshots</p>
+            </div>
+
+            <div class="feature-card">
+              <div class="feature-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="16 18 22 12 16 6"/>
+                  <polyline points="8 6 2 12 8 18"/>
+                </svg>
+              </div>
+              <h3>Code Snippets</h3>
+              <p>Save and organize reusable code blocks</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="landing-auth">
+          <div class="auth-card">
+            <div class="auth-header">
+              <div class="auth-logo">CS</div>
+              <div>
+                <h2>Welcome Back</h2>
+                <p>Sign in to your workspace</p>
+              </div>
+            </div>
+
+            <form class="auth-form" onsubmit="return false;">
+              <div class="auth-field">
+                <label for="usernameInput">Username</label>
+                <input id="usernameInput" placeholder="Enter your username" autocomplete="username" />
+              </div>
+
+              <div class="auth-field">
+                <label for="passwordInput">Password</label>
+                <input id="passwordInput" type="password" placeholder="Enter your password" autocomplete="current-password" />
+              </div>
+
+              <div class="auth-buttons">
+                <button id="loginBtn" class="btn btn-primary btn-full">Sign In</button>
+                <button id="registerBtn" class="btn btn-ghost btn-full">Create Account</button>
+              </div>
+            </form>
+
+            <p id="authText" class="auth-status">Ready to get started</p>
+          </div>
+
+          <div class="auth-decoration">
+            <div class="deco-circle"></div>
+            <div class="deco-circle small"></div>
+            <div class="deco-line"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="landing-footer">
+        <p>Built with modern web technologies</p>
+        <div class="tech-stack">
+          <span>Express.js</span>
+          <span>Groq AI</span>
+          <span>Web Speech API</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main App (hidden until login) -->
+    <main class="app-shell" id="appShell" style="display: none;">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <span class="sidebar-logo">CS</span>
+          <span class="sidebar-title">ClassScribe</span>
+          <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <nav class="sidebar-nav" id="workspaceNav">
+          <button class="sidebar-tab active" data-view="home">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+              <polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+            <span>Home</span>
+          </button>
+          <button class="sidebar-tab" data-view="lecture">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <polygon points="10,8 16,12 10,16"/>
+            </svg>
+            <span>Lecture Studio</span>
+          </button>
+          <button class="sidebar-tab" data-view="inbox">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+              <polyline points="22,6 12,13 2,6"/>
+            </svg>
+            <span>Inbox Threads</span>
+          </button>
+          <button class="sidebar-tab" data-view="notes">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            <span>Quick Notes</span>
+          </button>
+          <button class="sidebar-tab" data-view="vault">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <polyline points="21 15 16 10 5 21"/>
+            </svg>
+            <span>Photo Vault</span>
+          </button>
+          <button class="sidebar-tab" data-view="snippets">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="16 18 22 12 16 6"/>
+              <polyline points="8 6 2 12 8 18"/>
+            </svg>
+            <span>Snippet Board</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-divider"></div>
+
+        <div class="sidebar-actions">
+          <button id="saveInboxBtn" class="sidebar-action-btn">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+              <polyline points="17 21 17 13 7 13 7 21"/>
+              <polyline points="7 3 7 8 15 8"/>
+            </svg>
+            <span>Save</span>
+          </button>
+          <button id="reloadInboxBtn" class="sidebar-action-btn">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+            </svg>
+            <span>Reload</span>
+          </button>
+          <button id="exportBtn" class="sidebar-action-btn">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Export</span>
+          </button>
+          <label for="importInput" class="sidebar-action-btn">
+            <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>Import</span>
+          </label>
+          <input id="importInput" type="file" accept="application/json" hidden />
+        </div>
+
+        <div class="sidebar-status">
+          <div class="status-dot"></div>
+          <span id="statusText">idle</span>
+        </div>
+      </aside>
+
+      <!-- Home View -->
+      <section class="view active" id="view-home">
+        <div class="home-page">
+
+          <!-- Hero Section -->
+          <div class="hero-section">
+            <div class="hero-content">
+              <div class="hero-badges">
+                <span class="hero-badge pulse">Live</span>
+                <span class="hero-badge">AI-Powered</span>
+              </div>
+              <h1 class="hero-title">
+                Transform Your<br>
+                <span class="gradient-text">Learning Experience</span>
+              </h1>
+              <p class="hero-description">
+                ClassScribe AI captures every word, translates in real-time,
+                and generates smart notes automatically. Focus on learning, not writing.
+              </p>
+              <div class="hero-stats">
+                <div class="hero-stat">
+                  <span class="stat-number">99%</span>
+                  <span class="stat-text">Accuracy</span>
+                </div>
+                <div class="hero-stat">
+                  <span class="stat-number">50+</span>
+                  <span class="stat-text">Languages</span>
+                </div>
+                <div class="hero-stat">
+                  <span class="stat-number">Real-time</span>
+                  <span class="stat-text">Processing</span>
+                </div>
+              </div>
+            </div>
+            <div class="hero-visual">
+              <div class="visual-card main-card">
+                <div class="visual-header">
+                  <div class="visual-dots">
+                    <span></span><span></span><span></span>
+                  </div>
+                  <span class="visual-title">Live Transcription</span>
+                </div>
+                <div class="visual-content">
+                  <div class="transcript-line active">
+                    <span class="speaker">Professor:</span>
+                    <span class="text typing">"Today we'll explore quantum computing..."</span>
+                  </div>
+                  <div class="transcript-line">
+                    <span class="speaker">AI Notes:</span>
+                    <span class="text">Key concept: Quantum superposition</span>
+                  </div>
+                </div>
+                <div class="visual-wave">
+                  <svg viewBox="0 0 200 40" preserveAspectRatio="none">
+                    <path class="wave-path" d="M0,20 Q25,5 50,20 T100,20 T150,20 T200,20" />
+                  </svg>
+                </div>
+                <div class="visual-typewriter">
+                  <span class="typewriter-text"></span>
+                  <span class="typewriter-cursor">|</span>
+                </div>
+              </div>
+              <div class="floating-card card-1">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                </svg>
+                <span>Recording...</span>
+              </div>
+              <div class="floating-card card-2">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+                <span>98% Match</span>
+              </div>
+              <div class="floating-card card-3">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                  <path d="M2 17l10 5 10-5"/>
+                  <path d="M2 12l10 5 10-5"/>
+                </svg>
+                <span>AI Active</span>
+              </div>
+              <div class="floating-card card-4">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 16 14"/>
+                </svg>
+                <span>2:34:15</span>
+              </div>
+              <div class="floating-card card-5">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                <span>Auto-save</span>
+              </div>
+              <div class="floating-patch patch-1"></div>
+              <div class="floating-patch patch-2"></div>
+              <div class="floating-patch patch-3"></div>
+            </div>
+          </div>
+
+          <!-- Features Showcase -->
+          <div class="showcase-section">
+            <div class="section-header">
+              <span class="section-tag">Features</span>
+              <h2>Everything You Need</h2>
+              <p>Powerful tools designed for modern learners and professionals</p>
+            </div>
+
+            <div class="showcase-grid">
+              <!-- Feature 1: Transcription -->
+              <div class="showcase-item">
+                <div class="showcase-image">
+                  <div class="mock-ui transcription-mock">
+                    <div class="mock-header">
+                      <div class="mock-controls"><span></span><span></span><span></span></div>
+                      <span>Lecture Studio</span>
+                    </div>
+                    <div class="mock-body">
+                      <div class="waveform">
+                        <span style="height: 40%"></span>
+                        <span style="height: 70%"></span>
+                        <span style="height: 50%"></span>
+                        <span style="height: 90%"></span>
+                        <span style="height: 60%"></span>
+                        <span style="height: 80%"></span>
+                        <span style="height: 45%"></span>
+                        <span style="height: 75%"></span>
+                        <span style="height: 55%"></span>
+                        <span style="height: 65%"></span>
+                      </div>
+                      <div class="mock-transcript">
+                        <p class="mock-transcript-text" id="showcaseTypewriter"></p>
+                        <span class="mock-transcript-cursor">|</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="showcase-info">
+                  <div class="showcase-icon green">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"/>
+                      <polygon points="10,8 16,12 10,16"/>
+                    </svg>
+                  </div>
+                  <h3>Live Transcription</h3>
+                  <p>Real-time speech-to-text powered by advanced AI. Supports multiple languages with automatic detection.</p>
+                  <ul class="feature-list">
+                    <li>Instant transcription</li>
+                    <li>Multi-language support</li>
+                    <li>Speaker identification</li>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- Feature 2: Smart Notes -->
+              <div class="showcase-item reverse">
+                <div class="showcase-image">
+                  <div class="mock-ui notes-mock">
+                    <div class="mock-header">
+                      <div class="mock-controls"><span></span><span></span><span></span></div>
+                      <span>Smart Notes</span>
+                    </div>
+                    <div class="mock-body">
+                      <div class="note-card">
+                        <h4 class="note-title-text">Quantum Computing Fundamentals</h4>
+                        <div class="note-content">
+                          <p class="note-text">Quantum computers use qubits that can exist in superposition, allowing them to process multiple states simultaneously. This enables exponentially faster computation for specific problems.</p>
+                        </div>
+                        <div class="note-tag">Key Point</div>
+                      </div>
+                      <div class="note-card">
+                        <h4 class="note-title-text">Important Definitions</h4>
+                        <div class="note-content">
+                          <p class="note-text">Superposition: The ability of quantum particles to exist in multiple states at once until measured.</p>
+                        </div>
+                        <div class="note-tag">Summary</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="showcase-info">
+                  <div class="showcase-icon orange">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                      <polyline points="14 2 14 8 20 8"/>
+                      <line x1="16" y1="13" x2="8" y2="13"/>
+                      <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                  </div>
+                  <h3>AI-Generated Notes</h3>
+                  <p>Automatic summarization extracts key points, concepts, and action items from your lectures.</p>
+                  <ul class="feature-list">
+                    <li>Auto-summarization</li>
+                    <li>Key points extraction</li>
+                    <li>Export to PDF/DOCX</li>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- Feature 3: Photo Vault -->
+              <div class="showcase-item">
+                <div class="showcase-image">
+                  <div class="mock-ui vault-mock">
+                    <div class="mock-header">
+                      <div class="mock-controls"><span></span><span></span><span></span></div>
+                      <span>Photo Vault</span>
+                    </div>
+                    <div class="mock-body">
+                      <div class="vault-grid">
+                        <div class="vault-thumb"><img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600&h=400&fit=crop" alt="classroom lecture"></div>
+                        <div class="vault-thumb"><img src="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=600&h=400&fit=crop" alt="students studying"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="showcase-info">
+                  <div class="showcase-icon purple">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                      <circle cx="8.5" cy="8.5" r="1.5"/>
+                      <polyline points="21 15 16 10 5 21"/>
+                    </svg>
+                  </div>
+                  <h3>Media Vault</h3>
+                  <p>Store lecture slides, whiteboard photos, and screenshots. Quick paste with Ctrl+V support.</p>
+                  <ul class="feature-list">
+                    <li>Drag & drop upload</li>
+                    <li>Clipboard paste</li>
+                    <li>Image previews</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stats Section -->
+          <div class="stats-section">
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  </svg>
+                </div>
+                <div class="stat-value">10K+</div>
+                <div class="stat-label">Hours Transcribed</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                  </svg>
+                </div>
+                <div class="stat-value">50K+</div>
+                <div class="stat-label">Notes Generated</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                </div>
+                <div class="stat-value">500+</div>
+                <div class="stat-label">Hours Saved</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                  </svg>
+                </div>
+                <div class="stat-value">1K+</div>
+                <div class="stat-label">Active Users</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Core Capabilities -->
+          <div class="capabilities-section">
+            <div class="section-header">
+              <span class="section-tag">Capabilities</span>
+              <h2>What You Can Do</h2>
+            </div>
+            <div class="capabilities-grid">
+              <div class="capability-item">
+                <div class="capability-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M23 7l-7 5 7 5V7z"/>
+                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                  </svg>
+                </div>
+                <span>Real-time Translation</span>
+              </div>
+              <div class="capability-item">
+                <div class="capability-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                  </svg>
+                </div>
+                <span>Auto-Summarize</span>
+              </div>
+              <div class="capability-item">
+                <div class="capability-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M12 6v6l4 2"/>
+                  </svg>
+                </div>
+                <span>Multi-language Support</span>
+              </div>
+              <div class="capability-item">
+                <div class="capability-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                    <line x1="8" y1="21" x2="16" y2="21"/>
+                    <line x1="12" y1="17" x2="12" y2="21"/>
+                  </svg>
+                </div>
+                <span>Screenshot Capture</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <section class="view" id="view-lecture">
+        <section class="panel recorder-panel">
+          <div class="controls">
+            <button id="startBtn" class="btn btn-primary">Start Recording</button>
+            <button id="stopBtn" class="btn btn-danger" disabled>Stop</button>
+            <button id="processBtn" class="btn btn-ghost" disabled>Transcribe + Summarize</button>
+            <label class="toggle-wrap">
+              <input type="checkbox" id="liveModeToggle" checked />
+              Live mode
+            </label>
+            <label class="toggle-wrap">
+              <input type="checkbox" id="focusModeToggle" />
+              Teacher focus mode
+            </label>
+          </div>
+          <pre id="liveSpeechText" class="live-speech-box">Live speech will appear here...</pre>
+        </section>
+
+        <section class="grid-panels">
+          <article class="panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+              <h2>Raw Transcript</h2>
+              <small style="color: #78716c; font-size: 0.75rem;">Lang: <span id="langText">-</span></small>
+            </div>
+            <pre id="rawText" class="scroll">No transcript yet.</pre>
+          </article>
+
+          <article class="panel">
+            <h2>Focused Transcript</h2>
+            <pre id="focusText" class="scroll">Focus mode output appears here.</pre>
+          </article>
+
+          <article class="panel smart-notes-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+              <h2>Smart Notes</h2>
+              <div style="display: flex; gap: 0.5rem;">
+                <button id="generateNotesBtn" class="btn btn-primary" style="font-size: 0.85rem; padding: 0.4rem 0.8rem;">Generate</button>
+                <button id="saveNotesBtn" class="btn btn-ghost" style="font-size: 0.85rem; padding: 0.4rem 0.8rem;">Save</button>
+              </div>
+            </div>
+            <pre id="notesText" class="scroll">Click "Generate" to create AI-powered notes...</pre>
+          </article>
+
+          <article class="panel history-panel">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+              <h2>Saved Sessions</h2>
+              <div style="display: flex; gap: 0.5rem;">
+                <button id="saveBtn" class="btn btn-primary" style="font-size: 0.85rem; padding: 0.4rem 0.8rem;">Save</button>
+                <button id="loadHistoryBtn" class="btn btn-ghost" style="font-size: 0.85rem; padding: 0.4rem 0.8rem;">Refresh</button>
+              </div>
+            </div>
+            <ul id="historyList" class="history-list"></ul>
+          </article>
+        </section>
+      </section>
+
+      <section class="view" id="view-inbox">
+        <div class="inbox-layout">
+          <article class="panel">
+            <h2>Threads</h2>
+            <div class="row">
+              <input id="threadSearch" placeholder="Search threads" />
+              <button id="newThreadBtn" class="btn btn-primary">+ Thread</button>
+            </div>
+            <ul id="threadList" class="thread-list"></ul>
+          </article>
+
+          <article class="panel">
+            <h2 id="chatHead">Select or create a thread</h2>
+            <div id="messageList" class="message-list"></div>
+            <div class="composer">
+              <input id="msgInput" placeholder="Write message" />
+              <select id="msgType">
+                <option value="text">Text</option>
+                <option value="code">Code</option>
+                <option value="info">Info</option>
+              </select>
+              <button id="sendBtn" class="btn btn-primary">Send</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="view-notes">
+        <div class="notes-grid">
+          <article class="panel notes-editor">
+            <div class="notes-header">
+              <h2>Quick Notes</h2>
+              <p class="notes-subtitle">Create and manage your quick notes</p>
+            </div>
+            
+            <form class="notes-form" id="notesForm">
+              <div class="form-group">
+                <label for="noteTitle" class="form-label">Note Title</label>
+                <input id="noteTitle" class="form-input" placeholder="Enter a title for your note" maxlength="100" />
+                <span class="char-counter"><span id="titleCount">0</span>/100</span>
+              </div>
+
+              <div class="form-group">
+                <label for="noteBody" class="form-label">Note Content</label>
+                <textarea id="noteBody" class="form-textarea" placeholder="Write your note here..."></textarea>
+                <span class="hint-text">💡 Keep your thoughts organized and focused</span>
+              </div>
+
+              <div class="form-actions">
+                <button id="saveNoteBtn" class="btn btn-primary btn-save" type="button">
+                  <span>✓ Save Note</span>
+                </button>
+                <button type="reset" class="btn btn-ghost">Clear</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="panel notes-viewer">
+            <div class="notes-header">
+              <div class="notes-header-left">
+                <h2>Saved Notes</h2>
+              </div>
+              <span class="notes-count" id="notesCount">(0)</span>
+            </div>
+            <input id="noteSearch" class="form-input" placeholder="🔍 Search notes..." />
+            <div class="notes-empty-state" id="notesEmptyState">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+              </svg>
+              <p>No notes available</p>
+            </div>
+            <ul id="noteList" class="stack-list"></ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="view-vault">
+        <div class="vault-grid">
+          <article class="panel">
+            <h2>Photo Vault</h2>
+            <input id="vaultTitle" placeholder="Photo title" />
+            <textarea id="vaultInfo" class="textarea short" placeholder="Context or message"></textarea>
+            <input id="vaultPhoto" type="file" accept="image/*" />
+            <p class="hint">Tip: Paste screenshots with Ctrl+V.</p>
+            <button id="saveVaultBtn" class="btn btn-primary">Save to Vault</button>
+          </article>
+
+          <article class="panel">
+            <h2>Saved Photos</h2>
+            <div id="vaultList" class="vault-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="view-snippets">
+        <div class="snip-grid">
+          <article class="panel">
+            <h2>Snippet Board</h2>
+            <input id="snippetTitle" placeholder="Snippet title" />
+            <input id="snippetLang" placeholder="Language (js, py, html)" />
+            <textarea id="snippetCode" class="textarea" placeholder="Paste code"></textarea>
+            <button id="saveSnippetBtn" class="btn btn-primary">Save Snippet</button>
+          </article>
+
+          <article class="panel">
+            <h2>Saved Snippets</h2>
+            <ul id="snippetList" class="stack-list"></ul>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <div id="imageModal" class="image-modal" aria-hidden="true">
+      <div class="image-modal-backdrop" data-close-modal="true"></div>
+      <div class="image-modal-content panel">
+        <button id="imageModalClose" class="btn btn-ghost modal-close" type="button">Close</button>
+        <img id="imageModalImg" alt="Full preview" />
+      </div>
+    </div>
+
+    <div id="noteModal" class="image-modal" aria-hidden="true">
+      <div class="image-modal-backdrop" data-close-note-modal="true"></div>
+      <div class="image-modal-content panel">
+        <button id="noteModalClose" class="btn btn-ghost modal-close" type="button">Close</button>
+        <h3 id="noteModalTitle">Note</h3>
+        <p id="noteModalMeta" class="meta"></p>
+        <pre id="noteModalBody" class="scroll note-modal-body"></pre>
+      </div>
+    </div>
+
+    <div id="sessionModal" class="image-modal" aria-hidden="true">
+      <div class="image-modal-backdrop" data-close-session-modal="true"></div>
+      <div class="image-modal-content panel session-modal-content">
+        <button id="sessionModalClose" class="btn btn-ghost modal-close" type="button">Close</button>
+        <h3 id="sessionModalTitle" style="margin-bottom: 0.5rem;"></h3>
+        <p id="sessionModalMeta" class="meta" style="margin-bottom: 1rem; font-size: 0.85rem; color: #a8a29e;"></p>
+        <div style="margin-bottom: 1.5rem;">
+          <h4 style="margin-bottom: 0.5rem; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em;">Notes</h4>
+          <pre id="sessionModalNotes" class="scroll session-modal-section" style="max-height: 200px;"></pre>
+        </div>
+        <div style="margin-bottom: 1.5rem;">
+          <h4 style="margin-bottom: 0.5rem; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em;">Raw Transcript</h4>
+          <pre id="sessionModalRawTranscript" class="scroll session-modal-section" style="max-height: 150px;"></pre>
+        </div>
+        <div style="margin-bottom: 1.5rem;">
+          <h4 style="margin-bottom: 0.5rem; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em;">Focused Transcript</h4>
+          <pre id="sessionModalFocusedTranscript" class="scroll session-modal-section" style="max-height: 150px;"></pre>
+        </div>
+        <div>
+          <p style="font-size: 0.85rem;"><strong>Language:</strong> <span id="sessionModalLanguage"></span></p>
+        </div>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,46 @@
+[
+  {
+    "userId": "7f526225-33cf-450a-b215-8e020a148f19",
+    "updatedAt": "2026-03-24T05:37:25.535Z",
+    "state": {
+      "activeView": "home",
+      "activeThreadId": null,
+      "threads": [],
+      "notes": [
+        {
+          "id": "note-1774330644826-q51eat",
+          "title": "DAA",
+          "body": "Today we are going to DAA",
+          "createdAt": "2026-03-24T05:37:24.826Z"
+        },
+        {
+          "id": "note-1774329898487-7zpos1",
+          "title": "RDBMS",
+          "body": "So today we are going to learn about RDBMS Which stands for Relational database management system So basically we will be learning Deeper and more about database And database management system So primarily we will Doing or choosing my sql as the database Where we'll be doing some database operations And we will learn about all the data manipulation technique data creation transaction control technique And lot more other stuffs We'll also learn about relational database management system and then we will also learn more about distributed database management system",
+          "createdAt": "2026-03-24T05:24:58.487Z"
+        }
+      ],
+      "vaultItems": [],
+      "snippets": []
+    }
+  },
+  {
+    "userId": "341df90a-a357-44dd-b516-70390b4122b4",
+    "updatedAt": "2026-03-25T04:19:24.964Z",
+    "state": {
+      "activeView": "notes",
+      "activeThreadId": null,
+      "threads": [],
+      "notes": [
+        {
+          "id": "note-1774412364223-gafkty",
+          "title": "DAA",
+          "body": "Design and Analysis of Algorithms (DAA) focuses on creating efficient, correct procedures to solve computational problems using techniques like divide-and-conquer, greedy methods, and dynamic programming.",
+          "createdAt": "2026-03-25T04:19:24.223Z"
+        }
+      ],
+      "vaultItems": [],
+      "snippets": []
+    }
+  }
+]
